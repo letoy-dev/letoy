@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 会话项目目录（协议 12） -->
+<resources>
+    <string name="chat_project_home">Home</string>
+    <string name="chat_project_pick">Choose project</string>
+        <string name="chat_project_new_hint">Project name</string>
+    <string name="chat_project_new_note">Letters, digits, . _ - (blank = last path segment)</string>
+    <string name="chat_project_path_hint">Project path (optional)</string>
+    <string name="chat_project_path_note">Absolute path inside proot, e.g. /root/myapp; blank = /root/projects/name</string>
+    <string name="chat_project_current_fmt">Project %1$s\n%2$s</string>
+    <string name="chat_project_new_btn">Create</string>
+    <string name="chat_project_sessions_fmt">%1$d sessions</string>
+    <string name="chat_project_all">All</string>
+    <string name="chat_project_note">Applies to new sessions; an existing session keeps the folder it started in.</string>
+    <string name="chat_err_cwd_missing_fmt">Project folder is missing: %1$s</string>
+    <string name="chat_project_locked">A started chat can\'t switch projects</string>
+</resources>

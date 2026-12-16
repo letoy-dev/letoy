@@ -1,0 +1,47 @@
+name: Build runtime
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Unique runtime version, e.g. r1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Worker sources
+        working-directory: runtime
+        run: |
+          mkdir -p build
+          cp workers.example.json build/workers.json
+          python3 validate-workers.py build/workers.json --online
+      - name: Build and verify ARM64 runtime
+        working-directory: runtime
+        env:
+          VERSION: ${{ inputs.version }}
+          LETOY_USE_CHROOT: '1'
+          LETOY_UBUNTU_MIRROR: https://cdimage.ubuntu.com/ubuntu-base/releases
+          LETOY_UBUNTU_PORTS_MIRROR: https://ports.ubuntu.com/ubuntu-ports
+        run: |
+          ./make-runtime-bundle.sh "$VERSION"
+          python3 verify-bundle.py build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-assets
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            runtime/build/letoy-runtime.tar.gz
+            runtime/build/letoy-runtime.tar.gz.sha256
+            runtime/build/letoy-runtime.tar.gz.version
+            runtime/build/letoy-runtime.packages.txt
+            runtime/build/workers.json

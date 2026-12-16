@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+<!-- 拍照临时落点（压图后即删，不长期保留） -->
+<files-path name="media" path="media/" />
+<!-- 看大图「分享」：把图拷一份到 cache/share 再交给别的 App（源图可能在 rootfs/缓存各处） -->
+<cache-path name="share" path="share/" />
+</paths>

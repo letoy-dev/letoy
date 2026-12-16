@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 步骤时间线（协议 12） -->
+<resources>
+    <string name="chat_steps_fmt">执行了 %1$d 步</string>
+    <string name="chat_steps_failed_fmt">· %1$d 个失败</string>
+    <string name="chat_step_unfinished">未完成</string>
+    <string name="chat_step_interrupted">已中断</string>
+    <string name="chat_denied_tag">已拒绝</string>
+    <string name="chat_denied_fmt">本轮有 %1$d 个操作被权限模式拒绝 · 去设置</string>
+    <!-- 动词表：App 优先 name+arg 本地拼，不认识的 name 退回服务端 title -->
+    <string name="step_verb_bash">运行 %1$s</string>
+    <string name="step_verb_read">读取 %1$s</string>
+    <string name="step_verb_write">新建 %1$s</string>
+    <string name="step_verb_edit">编辑 %1$s</string>
+    <string name="step_verb_delete">删除 %1$s</string>
+    <string name="step_verb_grep">搜索 %1$s</string>
+    <string name="step_verb_glob">查找文件 %1$s</string>
+    <string name="step_verb_webfetch">打开网页 %1$s</string>
+    <string name="step_verb_websearch">联网搜索 %1$s</string>
+    <string name="step_verb_task">子任务 %1$s</string>
+    <string name="step_verb_todowrite">更新待办 %1$s</string>
+</resources>

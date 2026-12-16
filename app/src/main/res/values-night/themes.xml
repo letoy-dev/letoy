@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="LetoyTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/letoy_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:colorAccent">#F5C518</item>
+    </style>
+    <!-- 悬浮对话框（FloatChatActivity，docs/edge-float.md）：透明窗口，卡片和遮罩都由 Compose 画；
+         系统切换动画关掉，进出场由卡片自己从面板一侧滑出/滑回 -->
+    <style name="LetoyFloatTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#F5C518</item>
+    </style>
+</resources>

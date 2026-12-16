@@ -1,0 +1,139 @@
+# App Release：打 tag v<versionName>→ 构建签名 APK → 建草稿 Release。
+# 草稿发布：维护者核对后手动点 Publish。运行时包（letoy-runtime.tar.gz）不在这里出，
+# 它需要 arm64 环境组装，流程见 docs/release-runtime.md。
+#
+# 需要在仓库 Settings → Secrets 配置（缺任何一个则停止发布）：
+#   LETOY_KEYSTORE_BASE64   签名 keystore 的 base64（base64 -w0 release.jks）
+#   LETOY_KEYSTORE_PASSWORD keystore 密码
+#   LETOY_KEY_ALIAS         key 别名
+#   LETOY_KEY_PASSWORD      key 密码
+# 签名在 Gradle 外用 apksigner 完成，app/build.gradle.kts 不需要 signingConfig。
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # GPL/LGPL 对应源码的确切版本（见 docs/licenses/THIRD-PARTY-NOTICES.md）
+      PROOT_COMMIT: '52d65a4dc140ca554d241a1438ddd4f6b00c9813'          # termux/proot v5.1.107.102
+      TALLOC_VERSION: '2.5.0'                                           # samba talloc 2.5.0
+      SHMEM_COMMIT: '7f0bd7e25dbdd146265aff7c6a890029e374622d'          # termux/libandroid-shmem v0.7
+      TERMUX_PACKAGES_COMMIT: 'b734bc49dc0eedb2c454e1c5d3c48d35d81d4bc9'  # termux-packages 配方与补丁
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: tag 与 versionName 对齐
+        id: ver
+        run: |
+          VN=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          TAG=${GITHUB_REF_NAME#v}
+          echo "versionName=$VN tag=$TAG"
+          [ "$VN" = "$TAG" ] || { echo "::error::tag v$TAG 与 versionName $VN 不一致"; exit 1; }
+          echo "version=$VN" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Accept Android SDK licenses & install SDK packages
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          { yes || true; } | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "build-tools;36.0.0" "platforms;android-37.2"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate and build
+        run: |
+          sha256sum -c runtime/native.sha256
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --stacktrace
+
+      # 历史回归防线：release 产物曾缺 AndroidManifest.xml（debug 正常）。
+      # 在这里拦住，别把坏包发出去。
+      - name: 产物完整性检查
+        run: |
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          [ -f "$APK" ] || { echo "::error::没找到 $APK"; ls -R app/build/outputs/apk || true; exit 1; }
+          unzip -l "$APK" | grep -q ' AndroidManifest.xml$' || { echo "::error::release APK 缺 AndroidManifest.xml"; exit 1; }
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libproot.so' || { echo "::error::release APK 缺 libproot.so"; exit 1; }
+
+          test "$(unzip -p "$APK" assets/selfhost/SOURCE_COMMIT)" = "$(git rev-parse HEAD)"
+          unzip -p "$APK" assets/selfhost/letoy-src.tar | tar -tf - > "$RUNNER_TEMP/sources.list"
+          grep -Fx 'app/build.gradle.kts' "$RUNNER_TEMP/sources.list"
+
+      - name: 签名
+        env:
+          KS_B64: ${{ secrets.LETOY_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.LETOY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LETOY_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.LETOY_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist
+          IN=app/build/outputs/apk/release/app-release-unsigned.apk
+          OUT=dist/letoy-${{ steps.ver.outputs.version }}.apk
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::缺少签名配置，已停止发布"
+            exit 1
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          "$BT/zipalign" -P 16 -f 4 "$IN" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+            --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$OUT"
+          rm -f "$RUNNER_TEMP/release.jks"
+          test -s "$OUT"
+
+      - name: GPL/LGPL 对应源码包（third-party-sources）
+        run: |
+          if [ -z "$PROOT_COMMIT" ] || [ -z "$TALLOC_VERSION" ] || [ -z "$SHMEM_COMMIT" ] || [ -z "$TERMUX_PACKAGES_COMMIT" ]; then
+            echo "::error::缺少第三方组件对应的源码版本"
+            exit 1
+          fi
+          S=$RUNNER_TEMP/src; mkdir -p "$S"
+          curl -fL -o "$S/proot-$PROOT_COMMIT.tar.gz" "https://github.com/termux/proot/archive/$PROOT_COMMIT.tar.gz"
+          curl -fL -o "$S/talloc-$TALLOC_VERSION.tar.gz" "https://www.samba.org/ftp/talloc/talloc-$TALLOC_VERSION.tar.gz"
+          echo "912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007  $S/talloc-$TALLOC_VERSION.tar.gz" | sha256sum -c -
+          curl -fL -o "$S/libandroid-shmem-$SHMEM_COMMIT.tar.gz" "https://github.com/termux/libandroid-shmem/archive/$SHMEM_COMMIT.tar.gz"
+          curl -fL -o "$RUNNER_TEMP/tp.tar.gz" "https://github.com/termux/termux-packages/archive/$TERMUX_PACKAGES_COMMIT.tar.gz"
+          mkdir -p "$S/termux-recipes"
+          tar -xzf "$RUNNER_TEMP/tp.tar.gz" -C "$S/termux-recipes" --strip-components=2 \
+            "termux-packages-$TERMUX_PACKAGES_COMMIT/packages/proot" \
+            "termux-packages-$TERMUX_PACKAGES_COMMIT/packages/libtalloc" \
+            "termux-packages-$TERMUX_PACKAGES_COMMIT/packages/libandroid-shmem"
+          cat > "$S/SOURCES.md" <<EOF
+          # letoy ${{ steps.ver.outputs.version }} 第三方对应源码
+          - lib/arm64-v8a/libproot.so, libproot_loader.so ← termux/proot @ $PROOT_COMMIT（配方 termux-recipes/proot）
+          - assets/runtime/libtalloc.so.2 ← talloc $TALLOC_VERSION（配方 termux-recipes/libtalloc）
+          - assets/runtime/libandroid-shmem.so ← termux/libandroid-shmem @ $SHMEM_COMMIT（配方 termux-recipes/libandroid-shmem）
+          termux-recipes 取自 termux/termux-packages @ $TERMUX_PACKAGES_COMMIT
+          EOF
+          tar -czf "dist/letoy-${{ steps.ver.outputs.version }}-third-party-sources.tar.gz" -C "$S" .
+          test -s "dist/letoy-${{ steps.ver.outputs.version }}-third-party-sources.tar.gz"
+
+      - name: sha256
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+      - name: 建草稿 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: letoy ${{ steps.ver.outputs.version }}
+          files: dist/*
+          body: |
+            letoy ${{ steps.ver.outputs.version }}
+
+            - 安装：下载 `letoy-${{ steps.ver.outputs.version }}.apk`（arm64，Android 8+）
+            - 首启会自动下载运行时包（单独的 Release，见 docs/release-runtime.md）
+            - 第三方许可：docs/licenses/THIRD-PARTY-NOTICES.md
+            - 第三方组件对应源码见 `letoy-${{ steps.ver.outputs.version }}-third-party-sources.tar.gz`
+            - 校验文件见 `SHA256SUMS`

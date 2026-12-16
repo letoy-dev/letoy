@@ -1,0 +1,19 @@
+letoy
+Copyright 2026 letoy-dev
+
+This product includes software developed by letoy-dev
+(https://github.com/letoy-dev/letoy).
+
+This product bundles third-party components that are licensed separately,
+including proot (GPL-2.0-or-later), talloc (LGPL-3.0-or-later),
+libandroid-shmem (BSD-3-Clause), JetBrains Mono (SIL OFL 1.1),
+AndroidX / Jetpack Compose and the Kotlin standard library (Apache-2.0).
+
+The runtime bundle downloaded on first launch contains Ubuntu 24.04 base
+packages, Node.js, OpenSSH, and supporting CLI utilities under their own
+licenses. Optional AI agent CLIs (Claude Code, Codex, DeepSeek dsh,
+Antigravity CLI) are downloaded directly from their upstream sources upon
+user action and remain subject to their respective licenses and terms.
+
+See docs/licenses/THIRD-PARTY-NOTICES.md for full details, exact versions,
+and corresponding source code offers.

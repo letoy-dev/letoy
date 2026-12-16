@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 文件互通、下载镜像、安装提示和密钥校验 -->
+<resources>
+    <!-- 文件互通：/root/inbox 是容器侧入口，App 侧即 files/roothome/inbox -->
+    <string name="inbox_import_row">Import file into letoy</string>
+    <string name="inbox_import_row_sub">Pick a file, drop it into /root/inbox for the agent</string>
+    <string name="inbox_importing">Importing…</string>
+    <string name="inbox_import_done_fmt">Imported to %1$s</string>
+    <string name="inbox_import_fail_fmt">Import failed: %1$s</string>
+    <string name="inbox_export_row">Export file from letoy</string>
+    <string name="inbox_export_row_sub">Save a file under /root to phone Downloads</string>
+    <string name="inbox_export_pick">Pick a file to export</string>
+    <string name="inbox_export_empty">No files under /root to export yet</string>
+    <string name="inbox_export_done_fmt">Saved to Downloads: %1$s</string>
+    <string name="inbox_export_fail_fmt">Export failed: %1$s</string>
+    <string name="share_receiver_label">Save to letoy</string>
+    <string name="share_recv_done_fmt">Imported %1$d file(s) to /root/inbox</string>
+    <string name="share_recv_fail_fmt">Could not import: %1$s</string>
+    <string name="settings_section_files">Files</string>
+
+    <!-- 镜像源轮换的可见反馈（写进 RuntimeState.detail，下载行会带出） -->
+    <string name="runtime_mirror_switch_fmt">Trying next download source: %1$s…</string>
+
+    <!-- 安装错误分类（人话原因 + 下一步建议），技术原文照旧进 detail -->
+    <string name="runtime_err_no_space_fmt">Not enough space: %1$s GB free, about 3 GB needed</string>
+    <string name="runtime_err_sha_fmt">Could not fetch checksum (%1$s.sha256)</string>
+    <string name="runtime_err_sha_mismatch_fmt">Checksum mismatch: expected %1$s…, got %2$s…</string>
+    <string name="runtime_err_network_fmt">Network error: %1$s</string>
+    <string name="runtime_err_extract_fmt">Extraction failed: %1$s</string>
+    <string name="runtime_err_bundle_missing_fmt">Bundle missing %1$s (incomplete package)</string>
+    <string name="runtime_err_rename_fmt">Rename failed: %1$s</string>
+    <string name="runtime_err_rename_fmt_plain_restored">Rename rootfs.new failed; old version restored</string>
+    <string name="runtime_err_rename_fmt_keep_old">Rename failed and restore failed too — rootfs.old is kept under files/, do not install again</string>
+    <string name="runtime_err_exception_fmt">%1$s: %2$s</string>
+
+    <string name="setup_err_reason_no_space">Not enough storage space</string>
+    <string name="setup_err_reason_network">Could not reach any download source</string>
+    <string name="setup_err_reason_checksum">Downloaded file failed verification</string>
+    <string name="setup_err_reason_extract">Runtime package failed to extract</string>
+    <string name="setup_err_reason_bundle">Runtime package is incomplete</string>
+    <string name="setup_err_reason_unknown">Installation failed</string>
+
+    <string name="setup_err_advice_no_space">Free up at least 3 GB (large downloads, videos), then retry.</string>
+    <string name="setup_err_advice_network">Check the network or switch Wi-Fi. letoy tries its mirror sources automatically before failing.</string>
+    <string name="setup_err_advice_checksum">The download was corrupted in transit. Retry — it restarts from scratch automatically.</string>
+    <string name="setup_err_advice_extract">The runtime package looks damaged. Retry; if it keeps failing, copy the diagnostics below and report it.</string>
+    <string name="setup_err_advice_bundle">The runtime package is incomplete. Retry; if it keeps failing, report it with the diagnostics below.</string>
+    <string name="setup_err_advice_unknown">Retry first. If it keeps failing, copy the diagnostics below and report it.</string>
+
+    <string name="setup_err_detail_btn">Technical details</string>
+    <string name="setup_err_hide_detail_btn">Hide details</string>
+    <string name="setup_err_copy_diag">Copy diagnostics</string>
+    <string name="setup_err_diag_copied">Diagnostics copied</string>
+
+    <!-- 新建 Provider 的 Key 必填与「无 Key 端点」出口 -->
+    <string name="providers_no_key">This endpoint needs no API key</string>
+    <string name="providers_key_required">Enter the API key, or tick “needs no key”</string>
+</resources>

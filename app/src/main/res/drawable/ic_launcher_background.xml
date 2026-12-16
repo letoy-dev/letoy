@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- letoy 图标底色：参考图实测金黄 #FCCD39 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FCCD39" />
+</shape>

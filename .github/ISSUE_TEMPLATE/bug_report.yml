@@ -1,0 +1,66 @@
+name: Bug report / 问题反馈
+description: App 或运行时出错、行为不符合预期 / Report a bug in the app or runtime
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先在 App 里复制诊断信息：**设置 → 关于 → 诊断信息 → 复制**（已脱敏，贴之前请再看一眼）。
+        Please copy the diagnostics first: **Settings → About → Diagnostics → Copy** (redacted; please double-check before posting).
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 实际结果和预期结果 / Actual vs. expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息 / Diagnostics
+      description: 粘贴「诊断信息」的完整内容 / Paste the full diagnostics text
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 机型与系统 / Device & Android version
+      placeholder: 例 Samsung S23 Ultra, Android 15 (One UI 7)
+    validations:
+      required: true
+  - type: dropdown
+    id: battery
+    attributes:
+      label: 是否已允许「不受电池优化限制」/ Battery optimization unrestricted?
+      options:
+        - 是 / Yes
+        - 否 / No
+        - 不确定 / Not sure
+  - type: dropdown
+    id: worker
+    attributes:
+      label: 涉及的 Worker 或模块 / Worker or area involved
+      multiple: true
+      options:
+        - claude
+        - codex
+        - dsh
+        - agy
+        - 终端 / terminal
+        - 首启安装与更新 / setup & runtime
+        - 操作手机 / phone control
+        - 边缘面板与悬浮窗 / edge & float chat
+        - 电脑 ADB 接入 / pc attach
+        - 能力与配额 / caps & quota
+        - 不相关 / n/a

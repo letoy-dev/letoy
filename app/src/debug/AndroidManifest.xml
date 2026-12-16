@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug 构建专用 overlay：运行时服务临时导出，给 adb / CI 驱动用；release 合并后仍不导出。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <service
+            android:name=".runtime.RuntimeService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse"
+            tools:node="replace">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent local AI agent runtime hosting workerd inside proot" />
+        </service>
+    </application>
+
+</manifest>

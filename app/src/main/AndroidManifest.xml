@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 本机 ADB：开机自启、无线调试恢复（NSD 发现要组播解锁）、WiFi 探测 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- 无线调试开关（settings put global adb_wifi_enabled）需持此权限，装后 adb 一次性
+         pm grant；声明本身不会真的授予（signature 级），只是让 pm grant 有目标 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
+    <!-- Android 11+ 包可见性：AI 操作手机 open 工具需要查询第三方 App 启动入口与浏览器 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
+
+    <!-- rootfs 体积巨大（云备份必超限）且 Provider API Key、CLI 登录凭据
+         都在 files/ 下，整机备份会外泄——干脆整体退出备份 -->
+    <application
+        android:name=".LetoyApp"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:theme="@style/LetoyTheme">
+
+        <!-- configChanges：转屏/深浅色切换/分屏缩放不重建 Activity——ChatState/终端 PTY 会话
+             都挂在 Activity 上，重建 = 流式回复蒸发 + 能再发一条撞 409、终端 bash 作废重来。
+             主题色由 Compose 侧 LocalConfiguration 驱动，不重建也会跟着换。 -->
+        <activity android:name=".worker.WorkerDetailActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".quota.QuotaActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".caps.ModuleActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".settings.BackupActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".settings.DevOptionsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".caps.CapsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".settings.SettingsActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".settings.LicensesActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".setup.SetupActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".setup.LoginActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <activity android:name=".terminal.TerminalActivity" android:exported="false"
+            android:label="@string/terminal_title"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden" />
+        <!-- singleTop + 外部入口一律走 AppNav.main（与桌面图标同一个 intent）：主任务里只留一个聊天页，
+             点通知/分享/面板进来再按返回不会回到「同一个会话」（叠了第二个 MainActivity） -->
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 「分享到 letoy」：任意文件分享进来落到容器 /root/inbox（FileReceiverActivity
+             拷完即转聊天页）。text 单独放开：纯文本分享也收（当 .txt 存） -->
+        <activity android:name=".floatchat.FileReceiverActivity" android:exported="true"
+            android:label="@string/share_receiver_label"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale"
+            android:theme="@style/LetoyTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- 悬浮对话框（docs/edge-float.md）：边缘面板「letoy ●」/「操作手机」打开。独立任务、不进最近任务，
+             关掉回到原来的 App；本身不导出，系统分享走下面的 alias -->
+        <activity android:name=".floatchat.FloatChatActivity" android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.float"
+            android:theme="@style/LetoyFloatTheme"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|locale|density|fontScale|keyboard|keyboardHidden">
+            <intent-filter>
+                <action android:name="com.letoy.agent.android.action.FLOAT_CHAT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- 系统分享菜单「问 letoy」：文字/链接/图片带进悬浮框开新对话（任意文件仍走上面的「保存到 letoy」） -->
+        <activity-alias
+            android:name=".AskLetoy"
+            android:exported="true"
+            android:label="@string/float_share_label"
+            android:targetActivity=".floatchat.FloatChatActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- specialUse 而非 dataSync：dataSync 在 Android 15+（targetSdk≥35）有 24h 内 6h 的
+             后台时限，到点强制 onTimeout，与常驻运行时定位冲突。侧载/开源分发
+             无审核成本；上架 Play 时需为此 subtype 填用途说明 -->
+        <service
+            android:name=".runtime.RuntimeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent local AI agent runtime hosting workerd inside proot" />
+        </service>
+
+        <!-- 操作手机（见 docs/phone-ctrl.md）：读界面树、注入手势、截图，只在「操作手机」轮
+             任务持有控制权时才用；状态条是无障碍悬浮层，不需要「在其他应用上层显示」权限。
+             边缘面板（docs/edge-float.md）也挂在这个服务上：把手和面板同是无障碍悬浮层，用户只授权一次 -->
+        <service
+            android:name=".phone.PhoneA11yService"
+            android:exported="true"
+            android:label="@string/phone_a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_accessibility" />
+        </service>
+
+        <!-- 开机/换包后拉起 RuntimeService（开关在设置「运行时→开机自动启动」） -->
+        <receiver
+            android:name=".runtime.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 电脑一行接入：唯一对外入口，DUMP 保护 = 只有 adb shell 调得动
+             （第三方 App 申请不到 DUMP；能 adb shell 的人本就权限更大，不扩大信任面）。
+             原型是 receiver+setResultData，但本机 am broadcast 不回显 data，改 content call -->
+        <provider
+            android:name=".runtime.attach.RemoteProvider"
+            android:authorities="${applicationId}.remote"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- 拍照：相机经 content Uri 写 files/media/capture.jpg（不声明 CAMERA 权限即免授权） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

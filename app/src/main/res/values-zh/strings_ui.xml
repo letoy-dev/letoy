@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.38 界面整理：设置页四类行（导航/开关/动作/信息）、聊天思考过程与图片收发 -->
+<resources>
+    <string name="badge_current">当前</string>
+    <string name="action_check_update">检查更新</string>
+    <string name="action_restart">重启</string>
+    <string name="action_repair">修复</string>
+    <string name="action_fetch">拉取</string>
+    <string name="models_catalog_row">模型目录</string>
+    <string name="runtime_version_row">运行时</string>
+    <string name="restart_runtime_sub">卡住或报错时用；正在进行的回复会被中断</string>
+    <string name="adb_repair_row">修复 ADB 连接</string>
+    <string name="adb_repair_sub">连不上时重走一遍恢复流程</string>
+    <string name="about_app">App</string>
+    <string name="about_runtime">运行时</string>
+    <string name="chat_thinking_live">正在思考…</string>
+    <string name="chat_thinking_done">思考过程</string>
+    <string name="chat_thinking_hidden">这段思考被模型加密，无法显示</string>
+    <string name="chat_image_desc">图片</string>
+    <string name="chat_image_save">保存到下载</string>
+    <string name="chat_image_saved_fmt">已保存到「下载」：%1$s</string>
+    <string name="chat_image_save_failed_fmt">保存失败：%1$s</string>
+    <string name="chat_image_share">分享</string>
+    <string name="chat_image_share_failed_fmt">分享失败：%1$s</string>
+    <string name="chat_image_missing">找不到这张图片</string>
+    <string name="ui_discard_changes">放弃尚未保存的修改？</string>
+</resources>

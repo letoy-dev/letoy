@@ -1,0 +1,4 @@
+3621937c1c5a98d0d39ca599af573a6bc15128690606d535e8b05da00cec4f41  app/src/main/jniLibs/arm64-v8a/libproot.so
+1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5  app/src/main/jniLibs/arm64-v8a/libproot_loader.so
+84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731  app/src/main/assets/runtime/libandroid-shmem.so
+742b438c4d09e276985a61d44164c9de207b6d8cc268f3018cb3001961bcb309  app/src/main/assets/runtime/libtalloc.so.2

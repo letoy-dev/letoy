@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- letoy 通知小图标：纯 alpha 白描线（系统按状态栏染色）。
+     几何 = 桌面图标同款字形（ic_launcher_foreground.xml，改字形两边同步），外加一层整体放大：
+     0.40.104 前是字形原尺寸直缩（只占 24dp 画布一半宽、线宽 1.31dp），真机状态栏观感偏细偏小；
+     现在以画布中心放大 1.66 倍铺到约 22dp（Material 状态栏图标的可见区），线宽 52→缩放后约 2dp。
+     笔画间最窄的是右眼 o 的内孔（半径 52、线宽 52 → 放大后内孔直径约 2dp），再加粗会糊成实心，别再加。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="1.66" android:scaleY="1.66">
+    <group android:translateY="40"><!-- dy/2 整体下移居中，与定稿一致 -->
+    <path android:pathData="M340,256 L768,256" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    <path android:pathData="M512,256 L512,578" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    <path android:pathData="M256,256 L256,480 L364,480" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M332,384 A52,52 0 0 1 436,384" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    <path android:pathData="M588,384 A52,52 0 1 1 692,384 A52,52 0 1 1 588,384" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    <path android:pathData="M768,340 L768,432" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    <path android:pathData="M768,432 A256,256 0 0 1 330.98,613.02" android:strokeColor="#FFF" android:strokeWidth="52" android:strokeLineCap="round" />
+    </group>
+    </group>
+</vector>

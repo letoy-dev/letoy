@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 终端页新字符串 -->
+<resources>
+    <string name="term_sel_copy">Copy</string>
+    <string name="term_sel_all">All</string>
+    <string name="term_sel_link">Link</string>
+    <string name="term_sel_copy_link">Copy link</string>
+    <string name="term_sel_pick">Select text</string>
+    <string name="term_sel_pick_title">Select text</string>
+    <string name="term_select">Select</string>
+    <string name="term_sel_pick_hint">Long-press the text and drag the two handles to select precisely; links found below can be copied directly.</string>
+    <string name="term_sel_links">Links found</string>
+    <string name="term_sel_copy_link_n">Copy link %1$d</string>
+    <string name="term_link_copied">Link copied</string>
+    <string name="term_sel_paste">Paste</string>
+    <string name="term_sel_cancel">Cancel</string>
+    <string name="term_sel_nothing">Nothing to copy</string>
+    <string name="term_copied">Copied</string>
+    <string name="term_no_link">No link found</string>
+    <string name="term_paste_empty">Clipboard is empty</string>
+    <!-- 会话管理（detach 保活 / attach 回放） -->
+    <string name="term_sess">Sessions</string>
+    <string name="term_sess_none">No sessions yet</string>
+    <string name="term_sess_new">New session</string>
+    <string name="term_sess_switch">Switch</string>
+    <string name="term_sess_end">End</string>
+    <string name="term_sess_close">Close</string>
+    <string name="term_sess_attached">in use</string>
+    <string name="term_sess_idle">idle</string>
+    <string name="term_sess_ended">Session ended (%1$s)</string>
+    <string name="term_ctl_error">Terminal error: %1$s</string>
+</resources>

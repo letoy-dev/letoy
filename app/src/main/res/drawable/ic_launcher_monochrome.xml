@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- letoy 笑脸字图标·粗线半圆眼版·单色层（白，启动器染色；2026-11-24 定稿）：
+     L+T+半圆/o 双眼+y 笑嘴，线宽 56/1024 全圆头。几何与 ic_launcher_foreground.xml 完全一致，改一个必须同步另一个。
+     画布 1024：T横(340,256)-(768,256)、T竖(512,256)-(512,578)、
+     L(256,256)-(256,480)-(364,480)（0.49.185 横脚 444→364；0.49.188 上移到 480）、左眼=上半圆环 圆心(384,384) 中线 R52（两头圆头收口）、
+     o 右眼 圆心(640,384) R52 整环、y 竖(768,340)-(768,432)、
+     笑嘴真圆弧 R256 圆心(512,432) 0°→135°，端点(330.98,613.02)。
+     笑嘴圆心自 (512,512) 上提 80（dy=80），T 竖底 578（净距 54），展角 135° 让开 L 脚。
+     整体 0.85 缩进：实测 OneUI 会把前景层放大约 1.48 倍且遮罩在对角只到 106.7%（半宽），
+     原尺寸四角被削；0.85 后四角距三星/AOSP 遮罩均有余量。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+  <group android:scaleX="0.85" android:scaleY="0.85" android:pivotX="512" android:pivotY="512"
+      android:translateY="40"><!-- translateY=dy/2：圆心上提后整体下移一半，字形在画布垂直居中（与定稿对比图一致） -->
+    <!-- T 横（眉） -->
+    <path android:pathData="M340,256 L768,256"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+    <!-- T 竖（鼻，缩到 578 与笑嘴净距 54） -->
+    <path android:pathData="M512,256 L512,578"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+    <!-- L：竖 + 圆角横脚（0.49.188 整笔上移到 y=480，转角仍是一笔） -->
+    <path android:pathData="M256,256 L256,480 L364,480"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- 左眼：上半圆环，中线 R52，两头圆头收口 -->
+    <path android:pathData="M332,384 A52,52 0 0 1 436,384"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+    <!-- o 右眼：整环 R52 -->
+    <path android:pathData="M588,384 A52,52 0 1 1 692,384 A52,52 0 1 1 588,384"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+    <!-- y 右竖（顶下移到 340）+ 笑嘴真圆弧 R256 圆心(512,432) 0°→135° -->
+    <path android:pathData="M768,340 L768,432"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+    <path android:pathData="M768,432 A256,256 0 0 1 330.98,613.02"
+        android:strokeColor="#FFFFFF" android:strokeWidth="56" android:strokeLineCap="round" />
+  </group>
+</vector>

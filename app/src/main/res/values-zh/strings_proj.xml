@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 会话项目目录（协议 12） -->
+<resources>
+    <string name="chat_project_home">主目录</string>
+    <string name="chat_project_pick">选择项目</string>
+        <string name="chat_project_new_hint">项目名</string>
+    <string name="chat_project_new_note">字母、数字、. _ -（留空则用路径的末级目录名）</string>
+    <string name="chat_project_path_hint">项目路径（可选）</string>
+    <string name="chat_project_path_note">proot 里的绝对路径，如 /root/myapp；留空则建在 /root/projects/项目名</string>
+    <string name="chat_project_current_fmt">当前项目 %1$s\n%2$s</string>
+    <string name="chat_project_new_btn">创建</string>
+    <string name="chat_project_sessions_fmt">%1$d 个会话</string>
+    <string name="chat_project_all">全部</string>
+    <string name="chat_project_note">只对新会话生效；已有会话保持建会话时的目录。</string>
+    <string name="chat_err_cwd_missing_fmt">项目目录不存在：%1$s</string>
+    <string name="chat_project_locked">已有会话不能换项目</string>
+</resources>

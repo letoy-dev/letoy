@@ -1,0 +1,19 @@
+{
+  "version": "p0-1",
+  "jdk": {
+    "vendor": "Temurin",
+    "version": "21.0.13.1+2",
+    "arch": "aarch64",
+    "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz",
+    "sha256": "8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1"
+  },
+  "gradle": { "source": "gradle/wrapper/gradle-wrapper.properties" },
+  "sdk": {
+    "source": "app/build.gradle.kts",
+    "buildToolsDefault": "37.0.0",
+    "repository": "https://dl.google.com/android/repository/",
+    "mirror": "https://mirrors.cloud.tencent.com/AndroidSDK/",
+    "cmdlineTools": "latest"
+  },
+  "aapt2": { "source": "import" }
+}

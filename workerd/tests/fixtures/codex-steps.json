@@ -1,0 +1,53 @@
+{
+  "source": "Codex CLI with a mock Responses server and a synthetic thread ID",
+  "version": "codex-cli 0.164.0",
+  "events": [
+    {
+      "type": "thread.started",
+      "thread_id": "00000000-0000-7000-8000-000000000001"
+    },
+    {
+      "type": "turn.started"
+    },
+    {
+      "type": "item.started",
+      "item": {
+        "id": "item_0",
+        "type": "command_execution",
+        "command": "/bin/bash -lc 'printf letoy_step_fixture'",
+        "aggregated_output": "",
+        "exit_code": null,
+        "status": "in_progress"
+      }
+    },
+    {
+      "type": "item.completed",
+      "item": {
+        "id": "item_0",
+        "type": "command_execution",
+        "command": "/bin/bash -lc 'printf letoy_step_fixture'",
+        "aggregated_output": "letoy_step_fixture",
+        "exit_code": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "type": "item.completed",
+      "item": {
+        "id": "item_1",
+        "type": "agent_message",
+        "text": "sample done"
+      }
+    },
+    {
+      "type": "turn.completed",
+      "usage": {
+        "input_tokens": 2,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ]
+}

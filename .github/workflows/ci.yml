@@ -1,0 +1,94 @@
+# CI：PR / 推送时跑两项检查——workerd 单测、App 构建 + lint。
+# 说明：
+# - workerd 使用内置的 node:sqlite，无需安装 npm 依赖。PTY 用例在没有 /dev/ptmx 或
+#   /usr/bin/script（util-linux）的环境自动跳过；GitHub ubuntu 镜像两者都有，会真跑。
+# - App 工程没有私有路径依赖（app/build.gradle.kts 只引用仓库内的 workerd/ 与 jniLibs/assets），
+#   SDK 由 android-actions/setup-android 安装、经 ANDROID_HOME 交给 Gradle；local.properties
+#   不进库（.gitignore 已排除，下面还有一步守卫）。compileSdk 37 的平台包缺失时由 AGP 自动下载
+#   （setup-android 已接受 licenses）。
+name: CI
+
+on:
+  push:
+    branches: [master, 'feature/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workerd:
+    name: workerd (Node ${{ matrix.node }})
+    strategy:
+      matrix:
+        node: [22, 24]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Worker manifest and native dependencies
+        run: |
+          python3 runtime/validate-workers.py runtime/workers.example.json
+          python3 runtime/test-release.py
+          sha256sum -c runtime/native.sha256
+      - name: node --test
+        working-directory: workerd
+        run: node --test --test-concurrency=2 tests/*.test.cjs
+      - name: 电脑 adb 接入脚本冒烟（假 content/am，dash + bash --posix）
+        run: |
+          sh tools/attach/tests/run.sh
+          TEST_SH="bash --posix" sh tools/attach/tests/run.sh
+
+  android:
+    name: App 构建 + lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 守卫：local.properties 不能进库
+        run: |
+          if git ls-files --error-unmatch local.properties >/dev/null 2>&1; then
+            echo "::error::local.properties 被提交了（含本机 SDK 路径），请移除"; exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses & install SDK packages
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          { yes || true; } | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "build-tools;36.0.0" "platforms;android-37.2"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: assembleDebug & testDebugUnitTest
+        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
+
+      - name: lint
+        run: ./gradlew :app:lintDebug --stacktrace
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: letoy-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: 上传 lint 报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore

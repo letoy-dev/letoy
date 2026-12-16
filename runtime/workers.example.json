@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "workers": [
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "version": "2.1.346",
+      "bin": "claude",
+      "bytes": 120000000,
+      "license": "Proprietary",
+      "terms": "https://www.anthropic.com/legal/consumer-terms",
+      "install": {
+        "type": "npm",
+        "package": "@anthropic-ai/claude-code",
+        "version": "2.1.346",
+        "registry": "https://registry.npmjs.org",
+        "fallbackRegistry": "https://registry.npmmirror.com"
+      }
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "version": "0.177.4",
+      "bin": "codex",
+      "bytes": 65000000,
+      "license": "Apache-2.0",
+      "install": {
+        "type": "npm",
+        "package": "@openai/codex",
+        "version": "0.177.4",
+        "registry": "https://registry.npmjs.org",
+        "fallbackRegistry": "https://registry.npmmirror.com"
+      }
+    },
+    {
+      "id": "dsh",
+      "label": "DeepSeek dsh",
+      "version": "0.3.0-rc.2",
+      "bin": "dsh",
+      "bytes": 25000000,
+      "license": "Proprietary",
+      "terms": "https://www.deepseek.com/",
+      "install": {
+        "type": "npm",
+        "package": "@deepseek-ai/dsh",
+        "version": "0.3.0-rc.2",
+        "registry": "https://registry.npmjs.org",
+        "fallbackRegistry": "https://registry.npmmirror.com"
+      }
+    },
+    {
+      "id": "agy",
+      "label": "Antigravity CLI",
+      "version": "1.5.30",
+      "bin": "agy",
+      "bytes": 110842222,
+      "license": "Proprietary",
+      "terms": "https://antigravity.google/terms",
+      "install": {
+        "type": "tar",
+        "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-arm/cli_linux_arm64.tar.gz",
+        "sha512": "9d8cd240217558b6bfd78d1128f61972266e2da8461f1c0a099e211042847863c50bc9873232f3927b123901585faa8513375b614cd4318817452b41562f0e83",
+        "binPath": "antigravity"
+      }
+    }
+  ]
+}

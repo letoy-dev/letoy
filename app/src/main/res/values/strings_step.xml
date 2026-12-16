@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 步骤时间线（协议 12） -->
+<resources>
+    <string name="chat_steps_fmt">%1$d steps</string>
+    <string name="chat_steps_failed_fmt">· %1$d failed</string>
+    <string name="chat_step_unfinished">Unfinished</string>
+    <string name="chat_step_interrupted">Interrupted</string>
+    <string name="chat_denied_tag">blocked</string>
+    <string name="chat_denied_fmt">%1$d actions were blocked by the permission mode · Settings</string>
+    <!-- 动词表：App 优先 name+arg 本地拼，不认识的 name 退回服务端 title -->
+    <string name="step_verb_bash">Run %1$s</string>
+    <string name="step_verb_read">Read %1$s</string>
+    <string name="step_verb_write">Create %1$s</string>
+    <string name="step_verb_edit">Edit %1$s</string>
+    <string name="step_verb_delete">Delete %1$s</string>
+    <string name="step_verb_grep">Search %1$s</string>
+    <string name="step_verb_glob">Find %1$s</string>
+    <string name="step_verb_webfetch">Fetch %1$s</string>
+    <string name="step_verb_websearch">Web search %1$s</string>
+    <string name="step_verb_task">Subtask %1$s</string>
+    <string name="step_verb_todowrite">Update todos %1$s</string>
+</resources>

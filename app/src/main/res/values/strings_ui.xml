@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.38 界面整理：设置页四类行（导航/开关/动作/信息）、聊天思考过程与图片收发 -->
+<resources>
+    <string name="badge_current">Current</string>
+    <string name="action_check_update">Check</string>
+    <string name="action_restart">Restart</string>
+    <string name="action_repair">Repair</string>
+    <string name="action_fetch">Fetch</string>
+    <string name="models_catalog_row">Model catalog</string>
+    <string name="runtime_version_row">Runtime</string>
+    <string name="restart_runtime_sub">Use when stuck; a running reply will be interrupted</string>
+    <string name="adb_repair_row">Repair ADB connection</string>
+    <string name="adb_repair_sub">Re-run the recovery steps when ADB drops</string>
+    <string name="about_app">App</string>
+    <string name="about_workerd" translatable="false">workerd</string>
+    <string name="about_runtime">Runtime</string>
+    <string name="chat_thinking_live">Thinking…</string>
+    <string name="chat_thinking_done">Thought process</string>
+    <string name="chat_thinking_hidden">The model kept this reasoning encrypted</string>
+    <string name="chat_image_desc">Image</string>
+    <string name="chat_image_save">Save to Downloads</string>
+    <string name="chat_image_saved_fmt">Saved to Downloads: %1$s</string>
+    <string name="chat_image_save_failed_fmt">Save failed: %1$s</string>
+    <string name="chat_image_share">Share</string>
+    <string name="chat_image_share_failed_fmt">Share failed: %1$s</string>
+    <string name="chat_image_missing">Image not found</string>
+    <string name="ui_discard_changes">Discard unsaved changes?</string>
+</resources>

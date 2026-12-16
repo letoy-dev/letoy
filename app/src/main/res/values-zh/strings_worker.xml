@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Worker 权限模式（协议 12） -->
+<resources>
+    <string name="worker_section_permission">权限</string>
+    <string name="perm_full">完全放开</string>
+    <string name="perm_full_desc">改文件、跑命令都不询问（推荐：运行时本身就是隔离的容器）</string>
+    <string name="perm_accept_edits">只放开改文件</string>
+    <string name="perm_accept_edits_desc">可以改文件，命令会被拒绝</string>
+    <string name="perm_readonly">只读</string>
+    <string name="perm_readonly_desc">只读文件，不改不执行</string>
+</resources>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与 values/strings_runtime.xml 对应的中文文案 -->
+<resources>
+    <string name="inbox_import_row">导入文件到 letoy</string>
+    <string name="inbox_import_row_sub">选一个文件放进 /root/inbox，给 agent 用</string>
+    <string name="inbox_importing">正在导入…</string>
+    <string name="inbox_import_done_fmt">已导入 %1$s</string>
+    <string name="inbox_import_fail_fmt">导入失败：%1$s</string>
+    <string name="inbox_export_row">从 letoy 导出文件</string>
+    <string name="inbox_export_row_sub">把 /root 下的文件存到手机「下载」</string>
+    <string name="inbox_export_pick">选择要导出的文件</string>
+    <string name="inbox_export_empty">/root 下还没有可导出的文件</string>
+    <string name="inbox_export_done_fmt">已保存到下载：%1$s</string>
+    <string name="inbox_export_fail_fmt">导出失败：%1$s</string>
+    <string name="share_receiver_label">保存到 letoy</string>
+    <string name="share_recv_done_fmt">已导入 %1$d 个文件到 /root/inbox</string>
+    <string name="share_recv_fail_fmt">导入失败：%1$s</string>
+    <string name="settings_section_files">文件</string>
+
+    <string name="runtime_mirror_switch_fmt">正在换下载源：%1$s…</string>
+
+    <string name="runtime_err_no_space_fmt">空间不足：剩 %1$sGB（需约 3GB）</string>
+    <string name="runtime_err_sha_fmt">拿不到校验和（%1$s.sha256）</string>
+    <string name="runtime_err_sha_mismatch_fmt">校验不通过：期望 %1$s… 实得 %2$s…</string>
+    <string name="runtime_err_network_fmt">网络错误：%1$s</string>
+    <string name="runtime_err_extract_fmt">解压失败：%1$s</string>
+    <string name="runtime_err_bundle_missing_fmt">运行时包缺 %1$s（包不完整）</string>
+    <string name="runtime_err_rename_fmt">换名失败：%1$s</string>
+    <string name="runtime_err_rename_fmt_plain_restored">rootfs.new 换名失败，旧版已还原</string>
+    <string name="runtime_err_rename_fmt_keep_old">换名失败，旧版还原也失败——rootfs.old 保留在 files/ 下，请勿重复安装</string>
+    <string name="runtime_err_exception_fmt">%1$s：%2$s</string>
+
+    <string name="setup_err_reason_no_space">存储空间不足</string>
+    <string name="setup_err_reason_network">连不上任何下载源</string>
+    <string name="setup_err_reason_checksum">下载文件校验没通过</string>
+    <string name="setup_err_reason_extract">运行时包解压失败</string>
+    <string name="setup_err_reason_bundle">运行时包不完整</string>
+    <string name="setup_err_reason_unknown">安装失败</string>
+
+    <string name="setup_err_advice_no_space">清理出至少 3GB 空间（大文件、视频），再点重试。</string>
+    <string name="setup_err_advice_network">检查网络或换 Wi-Fi。letoy 失败前会自动试完镜像源。</string>
+    <string name="setup_err_advice_checksum">传输中文件损坏了。点重试，会自动整包重下。</string>
+    <string name="setup_err_advice_extract">运行时包像是坏了。先重试；反复失败就复制下面的诊断信息反馈。</string>
+    <string name="setup_err_advice_bundle">运行时包不完整。先重试；反复失败就带着下面的诊断信息反馈。</string>
+    <string name="setup_err_advice_unknown">先重试。反复失败就复制下面的诊断信息反馈。</string>
+
+    <string name="setup_err_detail_btn">技术详情</string>
+    <string name="setup_err_hide_detail_btn">收起详情</string>
+    <string name="setup_err_copy_diag">复制诊断信息</string>
+    <string name="setup_err_diag_copied">诊断信息已复制</string>
+
+    <string name="providers_no_key">此端点无需 API Key</string>
+    <string name="providers_key_required">请填写 API Key，或勾选「无需 Key」</string>
+</resources>

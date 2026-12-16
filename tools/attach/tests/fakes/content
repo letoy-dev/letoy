@@ -1,0 +1,42 @@
+#!/bin/sh
+# 假 `content`（Android 的 content 命令）：记录调用，按 FAKE_* 环境变量回包
+log=${FAKE_LOG:?}
+echo "content $*" >>"$log"
+cmd=$1; shift
+uri=""; method=""; arg=""
+while [ $# -gt 0 ]; do
+	case $1 in
+		--uri) uri=$2; shift 2 ;;
+		--method) method=$2; shift 2 ;;
+		--arg) arg=$2; shift 2 ;;
+		*) shift ;;
+	esac
+done
+case $cmd in
+	call)
+		case $FAKE_MODE:$method in
+			noprovider:*) echo "Error while accessing provider:com.letoy.agent.android.remote" >&2
+				echo "java.lang.IllegalArgumentException: Unknown authority com.letoy.agent.android.remote" >&2; exit 1 ;;
+			down:pty-open)
+				n=$(cat "$FAKE_DIR/downs" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$FAKE_DIR/downs"
+				if [ "$n" -le 2 ]; then echo "Result: Bundle[{result=runtime=down}]"
+				else echo "Result: Bundle[{result=id=abc123}]"; fi ;;
+			err:pty-open) echo "Result: Bundle[{result=err=pty-gateway-down}]" ;;
+			*:pty-open) echo "Result: Bundle[{result=id=abc123}]" ;;
+			*:pty-resize|*:pty-close) echo "Result: Bundle[{result=ok}]" ;;
+			*) echo "Result: Bundle[{result=err=unknown-op}]" ;;
+		esac ;;
+	read)
+		case $uri in
+			*/pty/abc123/out)
+				printf 'hello-from-phone\r\n'
+				sleep "${FAKE_OUT_SECS:-0}"
+				printf 'bye\r\n' ;;
+			*) echo "Error: no such uri $uri" >&2; exit 1 ;;
+		esac ;;
+	write)
+		case $uri in
+			*/pty/abc123/in) cat >>"$FAKE_DIR/typed" ;;
+			*) exit 1 ;;
+		esac ;;
+esac

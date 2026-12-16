@@ -1,0 +1,37 @@
+name: Feature request / 功能建议
+description: 提出新功能、体验改进或新 Worker 适配建议 / Suggest an idea or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点 / Problem or motivation
+      description: 描述你遇到的问题或想达成的目标 / Describe the problem you are trying to solve
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望方案 / Proposed solution
+      description: 你希望如何交互或实现 / Describe how you envision this working
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块 / Area
+      multiple: true
+      options:
+        - 聊天与会话 / chat & sessions
+        - 终端与 TUI / terminal & TUI
+        - Worker 与 Provider / workers & providers
+        - 操作手机 / phone control
+        - 边缘面板与悬浮窗 / edge & float chat
+        - 能力与配额 / caps & quota
+        - 运行时与安装 / runtime & setup
+        - 文档与工程 / docs & tooling
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充信息 / Additional context
+      description: 相关参考、约束条件或备选方案 / Alternatives considered or extra details

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Worker 权限模式（协议 12） -->
+<resources>
+    <string name="worker_section_permission">Permissions</string>
+    <string name="perm_full">Full access</string>
+    <string name="perm_full_desc">Edits files and runs commands without asking (recommended: the runtime is already an isolated container)</string>
+    <string name="perm_accept_edits">Edits only</string>
+    <string name="perm_accept_edits_desc">Can edit files; commands are blocked</string>
+    <string name="perm_readonly">Read-only</string>
+    <string name="perm_readonly_desc">Reads files only, never edits or runs anything</string>
+</resources>

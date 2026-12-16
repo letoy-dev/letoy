@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 操作手机的无障碍服务（docs/phone-ctrl.md）：只在「操作手机」轮、任务持有控制权时才读屏和操作。
+     flagInputMethodEditor（Android 13+）：往有焦点的输入框直接写字，和用户的键盘并存，没有界面树的页面也能输入；
+     canTakeScreenshot：模型要看图时截一张当前屏幕（截图时状态条先藏起来） -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagInputMethodEditor"
+    android:canTakeScreenshot="true"
+    android:description="@string/phone_a11y_description"
+    android:notificationTimeout="500" />
