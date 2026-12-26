@@ -28,7 +28,8 @@
 //              MCP 服务器、capsEnv 是 LETOY_WORKER/LETOY_SESSION（协议 13，见 caps.cjs）
 const { claudeSteps, codexSteps, dshSteps, agySteps } = require('./steps.cjs');
 const { runClaude } = require('./claude.cjs');
-const { runCodex } = require('./codex.cjs');
+const { runCodex, codexLoginModelsInfo, refreshCodexLoginModels } = require('./codex.cjs');
+const { appError } = require('./errors.cjs');
 const { runDsh, dshMcpReady } = require('./dsh.cjs');
 const { runAgy, AGY_MODELS } = require('./agy.cjs');
 const { claudeEnv, codexEnv, codexArgs, codexModelCatalog, dshEnv } = require('./provider.cjs');
@@ -135,6 +136,18 @@ const WORKERS = [
   },
 ];
 
+const STATIC_WORKER_MODELS = new Map(WORKERS
+  .filter((w) => Object.prototype.hasOwnProperty.call(w, 'models'))
+  .map((w) => [w.id, w.models]));
+
+// Codex 登录模型目录来自 CLI 本机缓存，随文件变化；给没有静态 models 的 Worker 挂成
+// 动态 getter，这样 effortOptions()/校验与 /workers 视图读取的是同一份目录。
+for (const w of WORKERS) {
+  if (!STATIC_WORKER_MODELS.has(w.id)) {
+    Object.defineProperty(w, 'models', { get() { return loginModels(w); }, configurable: true });
+  }
+}
+
 const byId = new Map(WORKERS.map((w) => [w.id, w]));
 
 /** 查描述；未知 worker 返回 null（调用方回 400 bad_worker） */
@@ -142,16 +155,39 @@ function getWorker(id) {
   return typeof id === 'string' ? byId.get(id) || null : null;
 }
 
+/** CLI 自身登录也是内置 Provider：模型目录取 Worker 自带（agy）或 CLI 本机缓存（Codex）。
+ *  返回目录与拉取时间（静态目录时间为 0）。 */
+function loginModelsInfo(w) {
+  if (w.id === 'codex') return codexLoginModelsInfo();
+  return { models: STATIC_WORKER_MODELS.get(w.id) || [], fetchedAt: 0 };
+}
+
+function loginModels(w) {
+  return loginModelsInfo(w).models;
+}
+
+/** 登录 Provider 是否支持主动拉取模型目录（目前 Codex 通过 CLI 刷新本机缓存）。 */
+function loginFetchable(w) {
+  return w.id === 'codex';
+}
+
+/** 刷新登录 Provider 的模型目录。不支持的 Worker 抛 login_models_unsupported。 */
+async function refreshLoginModels(w) {
+  if (w.id === 'codex') return refreshCodexLoginModels();
+  throw appError('login_models_unsupported');
+}
+
 /** 对外视图（/hello、/workers 用）：只给客户端要的字段，不带函数 */
 function publicWorker(w) {
+  const models = loginModels(w);
   return {
     id: w.id, label: w.label, vendor: w.vendor, efforts: w.efforts.slice(),
     permissionModes: w.permissionModes.slice(),
     loginCmd: w.loginCmd, wireApis: w.wireApis ? w.wireApis.slice() : null, endpoint: w.endpoint,
     supportsProvider: w.supportsProvider !== false,
-    ...(w.models ? { models: w.models } : {}),
+    ...(models.length ? { models } : {}),
     ...(w.installCmd ? { installCmd: w.installCmd } : {}),
   };
 }
 
-module.exports = { WORKERS, getWorker, publicWorker };
+module.exports = { WORKERS, getWorker, publicWorker, loginModels, loginModelsInfo, loginFetchable, refreshLoginModels };

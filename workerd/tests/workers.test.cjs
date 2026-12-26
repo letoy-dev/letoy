@@ -22,13 +22,13 @@ function fakeBin(lines) {
 }
 
 async function startApi(t) {
-  loggedInHome(t);
+  const home = loggedInHome(t);
   const store = openStore(fs.mkdtempSync(path.join(os.tmpdir(), 'letoy-store-')));
   const server = createApiServer({ version: 'test', node: 'test', store });
   const sock = path.join(os.tmpdir(), `letoy-w-${process.pid}-${Math.random().toString(36).slice(2)}.sock`);
   await new Promise((r) => server.listen(sock, r));
   t.after(() => { server.close(); store.close(); });
-  return { sock, store };
+  return { sock, store, home };
 }
 
 function json(sock, method, pathname, body) {
@@ -70,9 +70,146 @@ test('GET /workers：注册表 + 四层视图（未配 Provider = CLI 登录）'
   // 注册表档位与 Claude Code CLI 一致（目录有该模型信息时按模型自带的算，这里是兜底）
   assert.deepEqual(c.efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
   assert.deepEqual(c.selection, { providerId: null, model: '', effort: '', permissionMode: 'full' });
-  assert.equal(c.provider, null);
+  // CLI 自身登录也是内置 Provider
+  assert.equal(c.provider.kind, 'login');
+  assert.equal(c.provider.id, null);
+  assert.equal(c.provider.name, 'CLI 登录');
+  assert.equal(c.provider.model, '');
+  assert.equal(c.provider.effort, '');
+  assert.deepEqual(c.provider.models, []);
   assert.equal(c.effective.auth, 'login');
   assert.equal(typeof c.run, 'undefined'); // 函数不外透
+});
+
+test('GET /workers：Codex CLI 登录内置 Provider 带 models_cache 的模型目录与强度', async (t) => {
+  const { sock, home } = await startApi(t);
+  fs.writeFileSync(path.join(home, '.codex/models_cache.json'), JSON.stringify({
+    models: [
+      { slug: 'gpt-hidden', display_name: 'GPT Hidden', visibility: 'hide',
+        supported_reasoning_levels: [{ effort: 'high' }] },
+      { slug: 'gpt-6.1-terra', display_name: 'GPT-6.1 Terra', visibility: 'list', priority: 2,
+        default_reasoning_level: 'low',
+        supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map((effort) => ({ effort })) },
+      { slug: 'gpt-6-luna', display_name: 'GPT-6-Luna', visibility: 'list', priority: 6,
+        default_reasoning_level: 'medium',
+        supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh', 'max'].map((effort) => ({ effort })) },
+    ],
+  }));
+  const r = await json(sock, 'GET', '/workers');
+  const cx = r.body.workers.find((w) => w.id === 'codex');
+  assert.equal(cx.provider.kind, 'login');
+  assert.equal(cx.selection.providerId, null);
+  assert.deepEqual(cx.models.map((m) => m.id), ['gpt-6.1-terra', 'gpt-6-luna']);
+  assert.deepEqual(cx.provider.models, cx.models);
+  assert.deepEqual(cx.models[0], { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra',
+    efforts: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'low' });
+  assert.deepEqual(cx.models[1].efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
+  // CLI 登录 Provider 下选目录里的模型 + 该模型支持的强度（含 max）
+  let sel = await json(sock, 'POST', '/workers/codex/selection', { model: 'gpt-6.1-terra', effort: 'max' });
+  assert.equal(sel.code, 200);
+  assert.equal(sel.body.worker.effective.model, 'gpt-6.1-terra');
+  assert.equal(sel.body.worker.effective.effort, 'max');
+  assert.equal(sel.body.worker.provider.kind, 'login');
+  assert.equal(sel.body.worker.provider.model, 'gpt-6.1-terra');
+  assert.equal(sel.body.worker.provider.effort, 'max');
+  // 不在模型目录里的强度档被拒绝
+  assert.equal((await json(sock, 'POST', '/workers/codex/selection', { effort: 'ultra' })).body.error, 'bad_effort');
+  // 切到第三方 Provider 后，loginProvider 仍保留 CLI 登录自己的选择（不串味）
+  const p = await json(sock, 'POST', '/providers', {
+    name: 'OpenAI Proxy', worker: 'codex', baseUrl: 'https://proxy.example/v1', apiKey: 'sk-test',
+  });
+  assert.equal(p.code, 200);
+  const switched = (await json(sock, 'GET', '/workers')).body.workers.find((w) => w.id === 'codex');
+  assert.equal(switched.provider.id, p.body.provider.id);
+  assert.equal(switched.loginProvider.model, 'gpt-6.1-terra');
+  assert.equal(switched.loginProvider.effort, 'max');
+  // 切回 CLI 登录同时只改强度（不传 model）：按目标 CLI 登录保存的模型校验档位（gpt-6.1-terra 支持 max）
+  const back = await json(sock, 'POST', '/workers/codex/selection', { providerId: null, effort: 'max' });
+  assert.equal(back.code, 200);
+  assert.equal(back.body.worker.selection.providerId, null);
+  assert.equal(back.body.worker.selection.model, 'gpt-6.1-terra');
+  assert.equal(back.body.worker.selection.effort, 'max');
+  // 反向切到第三方 Provider 同时传 max（目标 Provider 默认档不支持 max）：按目标 Provider 模型拒绝
+  const toProxyBad = await json(sock, 'POST', '/workers/codex/selection', { providerId: p.body.provider.id, effort: 'max' });
+  assert.equal(toProxyBad.code, 400);
+  assert.equal(toProxyBad.body.error, 'bad_effort');
+  // agy 只有内置登录 Provider，也带内置模型目录
+  const agy = r.body.workers.find((w) => w.id === 'agy');
+  assert.equal(agy.provider.kind, 'login');
+  assert.ok(agy.provider.models.length > 0);
+  assert.deepEqual(agy.provider.models, agy.models);
+});
+
+test('POST /workers/codex/fetch-models：内置登录 Provider 刷新 CLI 模型目录', async (t) => {
+  const { sock, home } = await startApi(t);
+  const cache = path.join(home, '.codex/models_cache.json');
+  fs.mkdirSync(path.dirname(cache), { recursive: true });
+  fs.writeFileSync(cache, JSON.stringify({
+    fetched_at: '2026-01-01T00:00:00.000Z',
+    models: [{ slug: 'gpt-old', display_name: 'GPT Old', visibility: 'list' }],
+  }));
+  const before = await json(sock, 'GET', '/workers');
+  const old = before.body.workers.find((w) => w.id === 'codex');
+  assert.deepEqual(old.loginProvider.models.map((m) => m.id), ['gpt-old']);
+  assert.equal(old.loginProvider.fetchable, true);
+  assert.equal(old.loginProvider.modelsFetchedAt, Date.parse('2026-01-01T00:00:00.000Z'));
+
+  const fresh = {
+    fetched_at: '2026-12-18T03:00:00.000Z',
+    models: [
+      { slug: 'gpt-hidden', display_name: 'Hidden', visibility: 'hide' },
+      { slug: 'gpt-new', display_name: 'GPT New', visibility: 'list',
+        default_reasoning_level: 'low',
+        supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }] },
+    ],
+  };
+  const bin = fakeBin([
+    `mkdir -p "$HOME/.codex"`,
+    `cat > "$HOME/.codex/models_cache.json" <<'EOF'`,
+    JSON.stringify(fresh),
+    `EOF`,
+    `cat "$HOME/.codex/models_cache.json"`,
+  ]);
+  process.env.LETOY_CODEX_BIN = bin;
+  t.after(() => { delete process.env.LETOY_CODEX_BIN; });
+
+  const r = await json(sock, 'POST', '/workers/codex/fetch-models');
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.worker.loginProvider.models.map((m) => m.id), ['gpt-new']);
+  assert.deepEqual(r.body.worker.loginProvider.models[0].efforts, ['low', 'high']);
+  assert.equal(r.body.worker.loginProvider.modelsFetchedAt, Date.parse('2026-12-18T03:00:00.000Z'));
+  assert.equal(r.body.worker.loginProvider.fetchable, true);
+  const after = await json(sock, 'GET', '/workers');
+  const cx = after.body.workers.find((w) => w.id === 'codex');
+  assert.deepEqual(cx.loginProvider.models.map((m) => m.id), ['gpt-new']);
+  assert.deepEqual(cx.models.map((m) => m.id), ['gpt-new']);
+});
+
+test('POST /workers/codex/fetch-models：CLI 失败返回 502 且保留旧目录；其他登录方式/未知 Worker 拒绝', async (t) => {
+  const { sock, home } = await startApi(t);
+  const cache = path.join(home, '.codex/models_cache.json');
+  fs.mkdirSync(path.dirname(cache), { recursive: true });
+  fs.writeFileSync(cache, JSON.stringify({
+    fetched_at: '2026-01-01T00:00:00.000Z',
+    models: [{ slug: 'gpt-keep', display_name: 'Keep', visibility: 'list' }],
+  }));
+  const bin = fakeBin([
+    `echo "upstream failed" >&2`,
+    `exit 7`,
+  ]);
+  process.env.LETOY_CODEX_BIN = bin;
+  t.after(() => { delete process.env.LETOY_CODEX_BIN; });
+  const bad = await json(sock, 'POST', '/workers/codex/fetch-models');
+  assert.equal(bad.code, 502);
+  assert.equal(bad.body.error, 'fetch_failed');
+  assert.match(bad.body.message, /upstream failed/);
+  const after = await json(sock, 'GET', '/workers');
+  assert.deepEqual(after.body.workers.find((w) => w.id === 'codex').loginProvider.models.map((m) => m.id), ['gpt-keep']);
+
+  const noFetch = await json(sock, 'POST', '/workers/claude/fetch-models');
+  assert.equal(noFetch.code, 400);
+  assert.equal(noFetch.body.error, 'login_models_unsupported');
+  assert.equal((await json(sock, 'POST', '/workers/nope/fetch-models')).body.error, 'bad_worker');
 });
 
 test('POST /workers/<id>/selection：一次提交四层，每家记得自己的模型/强度（协议 11）', async (t) => {
@@ -162,6 +299,9 @@ test('/chat：CLI 登录 + 默认模型时记下 CLI 自报的模型，下一轮
   assert.equal(JSON.parse(store.messages(sid)[1].meta).model, 'claude-real-9');
   const w = (await json(sock, 'GET', '/workers')).body.workers[0];
   assert.equal(w.effective.model, 'claude-real-9');
+  // 默认档观测模型留在 observedModel，不污染 loginProvider.model（避免被当成显式锁定）
+  assert.equal(w.loginProvider.model, '');
+  assert.equal(w.loginProvider.observedModel, 'claude-real-9');
 });
 
 test('identity：四层解析与身份块口径', () => {

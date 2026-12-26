@@ -42,6 +42,7 @@ import com.letoy.agent.android.ui.SettingsRow
 import com.letoy.agent.android.ui.SettingsSection
 import com.letoy.agent.android.ui.effortLabel
 import com.letoy.agent.android.ui.runtimeSummary
+import com.letoy.agent.android.ui.modelEffortSummary
 
 /** 新增 Provider 的候选预设：点击预填名称/端点，字段仍可自由改（不选=自己写 URL）。
  *  模型不再预填（协议 11）：保存后自动问端点拉清单，选择在下面的模型类目做。 */
@@ -85,7 +86,7 @@ fun WorkerDetailPage(info: WorkerInfo?, providers: List<ProviderRow>,
     onSelect: (JSONObject) -> Unit,
     onOpenTerminal: (String) -> Unit, onBack: () -> Unit, workerId: String, label: String,
     workersLoaded: Boolean = false, fetching: Boolean = false,
-    onFetchModels: (String) -> Unit = {},
+    onFetchModels: (String?) -> Unit = {},
     onLogin: () -> Unit = {}) {
     var editing by remember { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<ProviderRow?>(null) }
@@ -117,36 +118,49 @@ fun WorkerDetailPage(info: WorkerInfo?, providers: List<ProviderRow>,
                 if (error != null && info == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     LetoyTextButton(onClick = onRetry) { Text(stringResource(R.string.providers_retry)) }
                 }
-                // —— Provider：仅已拿到 info 且支持第三方 Provider 时展示，避免 agy 加载前闪现 ——
-                if (info != null && info.supportsProvider) {
+                // —— Provider：CLI 自身登录也是内置 Provider（所有 Worker 都展示），支持第三方时再列 API 家 ——
+                val loginAccount = info?.auth?.let { a ->
+                    listOfNotNull(a.email ?: a.loginEmail, a.plan ?: a.loginPlan).joinToString(" · ").ifBlank { null }
+                }
+                val loginFallback = stringResource(R.string.provider_login_option_sub,
+                    info?.loginCmd?.ifBlank { null } ?: workerId)
+                val loginMeta = info?.loginProvider?.let {
+                    RuntimeMeta(info.id, "login", "", it.model.ifBlank { it.observedModel }, it.effort)
+                } ?: info?.effective?.takeIf { it.viaLogin }
+                val loginSubtitle = listOfNotNull(loginAccount,
+                    loginMeta?.let(::modelEffortSummary)).joinToString(" · ").ifBlank { loginFallback }
+                if (info != null) {
                     SettingsSection(stringResource(R.string.worker_section_provider))
                     SettingsCard(padded = false) {
-                        ChoiceRow(stringResource(R.string.provider_login_option),
-                            stringResource(R.string.provider_login_option_sub, info?.loginCmd?.ifBlank { null } ?: workerId),
-                            selected = ready && info?.providerId == null, enabled = ready,
+                        ChoiceRow(stringResource(R.string.provider_login_option), loginSubtitle,
+                            selected = ready && info.providerId == null, enabled = ready,
                             onClick = { onSelect(selectionBody(providerId = SelectionLogin)) })
-                        providers.forEach { p ->
-                            SettingsDivider()
-                            ChoiceRow(p.name,
-                                listOf(hostOf(p.baseUrl), p.model, p.keyHint).filter { it.isNotBlank() }.joinToString(" · "),
-                                selected = p.id == info?.providerId, enabled = ready,
-                                onClick = { onSelect(selectionBody(providerId = p.id)) }) {
-                                IconButton(onClick = { editingRow = p; editing = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(LetoyIcons.Pencil, stringResource(R.string.providers_edit), Modifier.size(18.dp))
+                        if (info.supportsProvider) {
+                            providers.forEach { p ->
+                                SettingsDivider()
+                                ChoiceRow(p.name,
+                                    listOf(hostOf(p.baseUrl), p.model, p.keyHint).filter { it.isNotBlank() }.joinToString(" · "),
+                                    selected = p.id == info.providerId, enabled = ready,
+                                    onClick = { onSelect(selectionBody(providerId = p.id)) }) {
+                                    IconButton(onClick = { editingRow = p; editing = true }, modifier = Modifier.size(36.dp)) {
+                                        Icon(LetoyIcons.Pencil, stringResource(R.string.providers_edit), Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { deleting = p }, modifier = Modifier.size(36.dp)) {
+                                        Icon(LetoyIcons.Trash, stringResource(R.string.providers_del), Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.error)
+                                    }
+                                    Spacer(Modifier.width(4.dp))
                                 }
-                                IconButton(onClick = { deleting = p }, modifier = Modifier.size(36.dp)) {
-                                    Icon(LetoyIcons.Trash, stringResource(R.string.providers_del), Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.error)
-                                }
-                                Spacer(Modifier.width(4.dp))
                             }
+                            SettingsDivider()
+                            SettingsRow(stringResource(R.string.providers_add), leading = LetoyIcons.Plus,
+                                onClick = { editingRow = null; editing = true })
                         }
-                        SettingsDivider()
-                        SettingsRow(stringResource(R.string.providers_add), leading = LetoyIcons.Plus,
-                            onClick = { editingRow = null; editing = true })
                     }
-                    if (providers.isEmpty() && loading) NoteText(stringResource(R.string.providers_loading))
-                    else if (providers.isEmpty() && error == null) NoteText(stringResource(R.string.providers_empty))
+                    if (info.supportsProvider) {
+                        if (providers.isEmpty() && loading) NoteText(stringResource(R.string.providers_loading))
+                        else if (providers.isEmpty() && error == null) NoteText(stringResource(R.string.providers_empty))
+                    }
                 }
                 // —— 模型：目录随当前 Provider（协议 11 结构化，端点拉取），CLI 登录时用 Worker 自带目录或默认档 + 自定义 ——
                 SettingsSection(stringResource(R.string.worker_section_model))
@@ -174,15 +188,18 @@ fun WorkerDetailPage(info: WorkerInfo?, providers: List<ProviderRow>,
                     val custom = model.takeIf { m -> m.isNotEmpty() && catalog.none { it.id == m } }
                     ChoiceRow(stringResource(R.string.model_sheet_custom), custom, selected = custom != null,
                         enabled = ready, onClick = { customOpen = true })
-                    if (active != null) {
-                        // 目录跟着 Provider 的端点：这里拉、整表替换（保存 Provider 后 App 也会自动拉一次）
+                    if (active != null || info?.loginProvider?.fetchable == true) {
+                        // 目录跟着当前 Provider：这里拉、整表替换（保存 Provider 后 App 也会自动拉一次）；
+                        // 内置 CLI 登录 Provider 同样支持主动拉取（如 Codex 刷新 CLI 模型缓存）
                         SettingsDivider()
-                        val fetched = active.modelsFetchedAt.takeIf { it > 0 }
+                        val fetchedAt = active?.modelsFetchedAt
+                            ?: info?.loginProvider?.modelsFetchedAt ?: 0
+                        val fetched = fetchedAt.takeIf { it > 0 }
                             ?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)) }
                         // 动作行：副标题=上次拉取时间（状态），右侧按钮才是动作（0.38 设置页口径）
                         ActionRow(stringResource(R.string.models_catalog_row), fetched
                             ?: stringResource(R.string.models_fetch_never), stringResource(R.string.action_fetch),
-                            { onFetchModels(active.id) }, busy = fetching)
+                            { onFetchModels(active?.id) }, busy = fetching)
                     }
                 }
                 NoteText(stringResource(R.string.model_section_note))

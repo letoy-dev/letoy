@@ -92,6 +92,18 @@ data class WorkerAuth(val mode: String, val ready: Boolean, val state: String,
     }
 }
 
+/** 内置 CLI 登录 Provider 自己的模型/强度选择（与 API Provider 各记各的） */
+data class LoginProvider(
+    val model: String,
+    val effort: String,
+    val models: List<ModelEntry> = emptyList(),
+    val modelsFetchedAt: Long = 0,
+    /** 服务端是否支持主动拉取该登录 Provider 的模型目录（如 Codex 刷新 CLI 缓存） */
+    val fetchable: Boolean = false,
+    /** 默认档（model 为空）下 CLI 上次自报的实际模型，仅用于展示，不代表显式锁定模型 */
+    val observedModel: String = "",
+)
+
 /** 一个 Worker：注册表描述 + 当前四层选择 + 解析后的 effective。 */
 data class WorkerInfo(
     val id: String,
@@ -115,8 +127,10 @@ data class WorkerInfo(
     val installCmd: String = "",
     /** 是否支持配置第三方 Provider（Antigravity CLI 仅走自身 Google 登录，为 false） */
     val supportsProvider: Boolean = true,
-    /** Worker 自带的内置模型目录（无 Provider 时供客户端点选，如 agy） */
+    /** Worker 自带的内置模型目录（无 Provider 或内置登录 Provider 时供客户端点选，如 agy / Codex 缓存） */
     val models: List<ModelEntry> = emptyList(),
+    /** 内置 CLI 登录 Provider（始终存在；自己记自己的模型/强度） */
+    val loginProvider: LoginProvider? = null,
 ) {
     /** 有 App 内原生登录页（OAuth/设备码）的 Worker；其余（dsh 填 Key）走终端跑 loginCmd */
     val managedLogin get() = id == "claude" || id == "codex"
@@ -200,6 +214,11 @@ internal fun parseWorker(w: JSONObject): WorkerInfo? {
         installCmd = w.optString("installCmd"),
         supportsProvider = w.optBoolean("supportsProvider", true),
         models = parseModels(w),
+        loginProvider = w.optJSONObject("loginProvider")?.let {
+            LoginProvider(it.optString("model"), it.optString("effort"), parseModels(it),
+                it.optLong("modelsFetchedAt"), it.optBoolean("fetchable", false),
+                it.optString("observedModel"))
+        },
     )
 }
 
@@ -282,6 +301,12 @@ internal class WorkerRepo(private val activity: Activity) {
      *  失败 Toast 带原因（key 无效/端点不认），onDone(false)；成功刷新列表。 */
     fun fetchModels(providerId: String, onDone: ((Boolean) -> Unit)? = null) =
         submit("POST", "/providers/$providerId/fetch-models", null, toastOnOk = false,
+            { ok, _ -> onDone?.invoke(ok) },
+            failTextRes = R.string.models_fetch_fail, timeoutMs = 65_000)
+
+    /** 拉取内置 CLI 登录 Provider 的模型清单（与 API Provider 同一套交互，端点按 Worker 走）。 */
+    fun fetchLoginModels(worker: String, onDone: ((Boolean) -> Unit)? = null) =
+        submit("POST", "/workers/$worker/fetch-models", null, toastOnOk = false,
             { ok, _ -> onDone?.invoke(ok) },
             failTextRes = R.string.models_fetch_fail, timeoutMs = 65_000)
 

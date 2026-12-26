@@ -221,8 +221,9 @@ function printWorkers(ws) {
     if (i) console.log('');
     const sel = w.selection || {};
     const p = w.provider;
+    const loginText = `CLI 自身登录（${w.loginCmd || w.id}）`;
     console.log(`${w.id}  ${w.label || ''}`);
-    console.log(`  Provider  ${p ? p.name : `CLI 自身登录（${w.loginCmd || w.id}）`}`);
+    console.log(`  Provider  ${p && p.kind !== 'login' ? p.name : loginText}`);
     console.log(`  模型      ${sel.model || '默认（端点/CLI 决定）'}`);
     // 可选档按「选中模型」优先（目录带 efforts），无 Provider 时回落内置 worker.models，再回落 Worker 兜底档
     const catalog = (p && Array.isArray(p.models) ? p.models : w.models) || [];

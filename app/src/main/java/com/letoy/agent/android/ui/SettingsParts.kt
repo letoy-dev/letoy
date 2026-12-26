@@ -253,3 +253,12 @@ internal fun runtimeSummary(meta: RuntimeMeta, compact: Boolean = false): String
         if (meta.effort.isNotBlank()) add(effortLabelEn(meta.effort))
     }.joinToString(" · ")
 }
+
+/** 模型与强度摘要（Provider/登录行副标题用，不带接入名）：「Default · High」/「gpt-6.1-terra · High」 */
+internal fun modelEffortSummary(meta: RuntimeMeta): String {
+    val model = meta.model.ifBlank { "Default" }
+    return buildList {
+        add(model)
+        if (meta.effort.isNotBlank()) add(effortLabelEn(meta.effort))
+    }.joinToString(" · ")
+}

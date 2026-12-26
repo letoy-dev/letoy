@@ -392,7 +392,7 @@
     <string name="worker_section_model">模型</string>
     <string name="worker_section_effort">思考强度</string>
     <string name="worker_section_login">CLI 登录</string>
-    <string name="provider_login_option">CLI 自身登录（不用 Provider）</string>
+    <string name="provider_login_option">CLI 登录（内置 Provider）</string>
     <string name="provider_login_option_sub">用 CLI 自己的账号，在终端运行 %1$s 登录</string>
     <string name="model_section_note">模型和强度随所选 Provider：每家记得自己的选择，保存 Provider 后自动拉取该端点的模型清单。</string>
     <string name="models_fetch">重新拉取模型目录</string>

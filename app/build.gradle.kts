@@ -91,7 +91,7 @@ android {
         // AGP 联网自装（设备自举要离线可控，selfhost-design §2.3）
         buildToolsVersion = "36.0.0"
         // versionName 的最后一段与持续递增的 versionCode 保持一致。
-        versionCode = providers.gradleProperty("letoyVersionCode").orNull?.toIntOrNull() ?: 189
+        versionCode = providers.gradleProperty("letoyVersionCode").orNull?.toIntOrNull() ?: 191
         // 两个属性都可能被自举脚本传入：新属性优先，旧的 selfhost 兜底，避免后一行把前者覆盖成 null
         val idSuffix = providers.gradleProperty("letoyAppIdSuffix").orNull
             ?: providers.gradleProperty("letoySelfhostSuffix").orNull?.ifEmpty { null }
@@ -99,7 +99,7 @@ android {
         // 0.46.136：版本号不再拼 -self.<commit> 后缀——抽屉里显示「v0.46.136-self.xxxx」
         // 对用户没有意义，自举构建的标识留在 buildId / APK 文件名里即可。
         // 仍接受 -PletoyVersionNameSuffix（自举脚本会传），但只用作构建标识、不再进 versionName。
-        versionName = "1.50.189"
+        versionName = "1.50.191"
     }
 
     buildTypes {

@@ -20,7 +20,9 @@
 
 模型目录：配好 Provider 的 baseUrl+key 后 `POST /providers/<id>/fetch-models` 问端点要
 （App 保存 Provider 后自动拉一次，Worker 详情页可随时重拉）；整表替换并记拉取时间，
-原选中模型被刷掉时回默认档。
+原选中模型被刷掉时回默认档。CLI 自身登录作为内置 Provider 同样支持主动拉取
+`POST /workers/<id>/fetch-models`（Codex 走 `codex debug models` 刷新 `~/.codex/models_cache.json`），
+Worker 详情页模型类目同样显示拉取按钮。
 
 0.30.72 / workerd 0.17.1：Codex/OpenAI 兼容端点支持 `data`、`models`、裸数组、
 `result.data` 和 `data.models` 目录，模型标识支持 `id/slug/model`；支持

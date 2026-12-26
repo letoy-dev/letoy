@@ -49,6 +49,7 @@ const MESSAGES = {
   resume_gone: ['{worker} 会话上下文已失效：{reason}', '{worker} session context is no longer available: {reason}'],
   internal_error: ['服务操作失败：{reason}', 'Service operation failed: {reason}'],
   fetch_failed: ['拉取模型清单失败：{reason}', 'Failed to fetch models: {reason}'],
+  login_models_unsupported: ['该登录方式没有可拉取的模型清单', 'This sign-in method has no model list to fetch'],
   bad_response: ['接口没有返回有效模型清单：{reason}', 'Endpoint did not return a valid model list: {reason}'],
   models_auth_failed: ['Key 无效或无权限', 'API key is invalid or lacks permission'],
   models_timeout: ['拉取模型清单超时（60 秒）', 'Model list request timed out (60 seconds)'],

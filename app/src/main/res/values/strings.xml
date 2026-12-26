@@ -403,7 +403,7 @@ By continuing you agree to this worker’s terms.</string>
     <string name="worker_section_model">Model</string>
     <string name="worker_section_effort">Effort</string>
     <string name="worker_section_login">CLI sign-in</string>
-    <string name="provider_login_option">CLI sign-in (no provider)</string>
+    <string name="provider_login_option">CLI sign-in (built-in provider)</string>
     <string name="provider_login_option_sub">Use the CLI\'s own account — run %1$s in the terminal to sign in</string>
     <string name="model_section_note">Model and effort follow the selected provider — each one remembers its own choice; saving a provider auto-fetches its model list.</string>
     <string name="models_fetch">Refetch model list</string>

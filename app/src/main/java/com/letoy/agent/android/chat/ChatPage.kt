@@ -40,6 +40,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -148,9 +149,15 @@ fun ChatPage(onOpen: (Class<*>) -> Unit) {
         if (drawerShown) drawerWasOpen[0] = true
         else if (drawerWasOpen[0]) { drawerWasOpen[0] = false; focusManager.clearFocus() }
     }
+    // 抽屉真实宽度（px）：遮罩灰度按「当前偏移 / 抽屉宽度」连续算，拖动和动画期间都跟随。
+    var drawerWidthPx by remember { mutableStateOf(0f) }
     ModalNavigationDrawer(drawerState = drawer,
+        // 自带 scrim 在 material3 1.4 只按 settledValue 变 open，展开完成后会闪一下再消失；
+        // 关掉它，改在内容层按抽屉偏移自己画连续渐变遮罩（见 DrawerScrim）。
+        scrimColor = Color.Transparent,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(.8f).widthIn(max = 360.dp),
+            ModalDrawerSheet(modifier = Modifier.fillMaxWidth(.8f).widthIn(max = 360.dp)
+                .onSizeChanged { drawerWidthPx = it.width.toFloat() },
                 drawerContainerColor = MaterialTheme.colorScheme.background, windowInsets = WindowInsets(0)) {
                 SessionDrawer(state, open = drawerShown, onPick = { row ->
                     if (state.currentSessionId != row.id) state.selectSession(row.id)
@@ -179,8 +186,27 @@ fun ChatPage(onOpen: (Class<*>) -> Unit) {
                 // 协议 12 §4.4：项目浮层（TopBar 副标题点开，仅新会话）
                 if (state.projectSheetOpen) ProjectSheet(state) { state.projectSheetOpen = false }
             }
+            // 抽屉遮罩：画在主界面之上、抽屉面板之下，随拖动/开合动画连续变灰
+            DrawerScrim(drawer, drawerWidthPx)
         }
     }
+}
+
+/** 抽屉打开时的主界面遮罩：Material3 自带 scrim 在 1.4 不跟随抽屉动画，
+ *  这里直接读抽屉实时偏移画 0.32 黑的渐变层，拖到哪灰到哪、展开后稳定保持。 */
+@Composable
+private fun DrawerScrim(drawer: DrawerState, drawerWidthPx: Float) {
+    val scrim = MaterialTheme.colorScheme.scrim
+    Spacer(Modifier.fillMaxSize().drawBehind {
+        if (drawerWidthPx <= 0f) return@drawBehind
+        val offset = drawer.currentOffset
+        val fraction = if (offset.isNaN()) {
+            if (drawer.targetValue == DrawerValue.Open) 1f else 0f
+        } else {
+            ((offset + drawerWidthPx) / drawerWidthPx).coerceIn(0f, 1f)
+        }
+        if (fraction > 0f) drawRect(scrim.copy(alpha = 0.32f * fraction))
+    })
 }
 
 @Composable

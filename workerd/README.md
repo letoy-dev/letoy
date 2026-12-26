@@ -24,9 +24,10 @@ letoy 唯一常驻 supervisor（Node，零 npm 依赖）。UDS 上提供：
   停止时即使正文为空也落 assistant 行。
 - `GET /workers`（协议 10）：Worker 注册表 + 每个 Worker 的四层视图
   `{id,label,vendor,efforts,loginCmd,wireApis,endpoint, selection:{providerId|null,model,effort},
-  provider|null, effective:{worker,auth:provider|login,name,model,effort?}}`；`effective` = 下一轮
+  provider, loginProvider, effective:{worker,auth:provider|login,name,model,effort?}}`；`effective` = 下一轮
   实际会用的配置（App 胶囊 / TUI 状态栏直接显示）。协议 11 起 `provider` 视图为
-  `{id,name,model,effort,models:[{id,name,efforts[],defaultEffort}],modelsFetchedAt}`（结构化目录）
+  `{id,name,model,effort,models:[{id,name,efforts[],defaultEffort}],modelsFetchedAt}`（结构化目录）；
+  CLI 自身登录也是内置 Provider（`loginProvider`，`kind:"login"`、`id:null`，另带 `observedModel`、`fetchable`）
 - `GET /workers` 每项另带 `permissionMode`（默认 `full`）；
   `PUT /workers/<id> {"permissionMode":"full"|"acceptEdits"|"readonly"}` 只接受该字段，
   落库并广播 `{type:"workers.changed",worker:"<id>"}`。
@@ -53,6 +54,9 @@ letoy 唯一常驻 supervisor（Node，零 npm 依赖）。UDS 上提供：
   （Anthropic/OpenAI 风格 `/v1/models`，候选 URL 与双认证见 `lib/models.cjs`；GLM 风格的
   `effort.supported_levels` 收作强度档，缺省按模型 id 家族推断）。整表替换目录并记拉取时间；
   原选中模型被刷掉时回默认档并广播 `selection.changed`。失败 502 带原因
+- `POST /workers/<id>/fetch-models`：内置 CLI 登录 Provider 主动拉取模型目录（目前 Codex 通过
+  `codex debug models` 刷新本机 models_cache.json）；不支持的登录方式回 `400 login_models_unsupported`。
+  成功广播 `providers.changed` / `selection.changed`，失败 502 带原因
 - `DELETE /providers/<id>`
 - 能力管理与共享记忆（协议 13，设计见 `docs/capabilities-memory.md`）：MCP 服务器 / Skills / 记忆是
   Worker 之上的 letoy 级资产，所有 Worker 通用。`GET /caps`（MCP 表、Skill 列表、记忆开关与条数、

@@ -251,7 +251,7 @@ object WorkerPacks {
         // 忽略以 '.' 开头的临时/隐藏目录，且必须存在非空的 bin/<exec> 才算完整安装
         val dirs = rootDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList()
         for (d in dirs) {
-            val ver = newestValidVersionDir(d.listFiles()) ?: continue
+            val ver = newestValidWorkerVersionDir(d.listFiles(), d.name) ?: continue
             out[d.name] = Installed(d.name, ver.name, ver, builtin = false)
         }
         // 老 runtime 内置：bin 存在且不是指向 worker 目录的软链
@@ -520,6 +520,9 @@ object WorkerPacks {
             tmp.mkdirs()
         }
         var monitor: Thread? = null
+        // 接下来收尾阶段会通过 rename/move 把 tmp 里的文件挪进 staging；一旦开始破坏性移动，
+        // 必须清掉 .npm-done 并在 finally 清理 tmp，避免中途失败留下残缺目录卡死 resumeNpm。
+        var tmpMutated = false
         return try {
             onLog(ctx.getString(R.string.worker_log_prepare_fmt, pack.label, pack.version))
             if (resumeNpm) onLog(ctx.getString(R.string.worker_log_resume_npm))
@@ -591,13 +594,16 @@ object WorkerPacks {
             // npm 已完成，别让监控线程在收尾/rename 时把进度刷回 0
             monitor?.interrupt()
             val nm = File(tmp, "node_modules")
+            var codexPackageRoot: File? = null
             val binary = when (pack.id) {
                 "claude" -> File(nm, "@anthropic-ai/claude-code-linux-arm64/claude")
                     .takeIf { it.isFile }
                 "codex" -> {
                     val exact = File(nm, "@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex")
-                    exact.takeIf { it.isFile }
+                    val found = exact.takeIf { it.isFile }
                         ?: nm.walkTopDown().firstOrNull { it.isFile && it.name == "codex" && it.length() > 10_000_000 }
+                    codexPackageRoot = found?.parentFile?.parentFile
+                    found
                 }
                 else -> null
             }
@@ -606,11 +612,19 @@ object WorkerPacks {
                 onLog(msg)
                 return msg
             }
+            if (pack.id == "codex" &&
+                codexPackageRoot?.let { File(it, "bin/codex-code-mode-host").isFile } != true) {
+                val msg = ctx.getString(R.string.worker_err_missing_binary_fmt, "codex-code-mode-host")
+                onLog(msg)
+                return msg
+            }
             onLog(ctx.getString(R.string.worker_log_linking))
             val staging = File(tmpBase, ".stage-$safeId-$safeVer")
             staging.deleteRecursively()
             staging.mkdirs()
             try {
+                tmpMutated = true
+                doneMarker.delete()
                 if (pack.id == "dsh") {
                     staging.deleteRecursively()
                     if (!tmp.renameTo(staging)) {
@@ -622,6 +636,21 @@ object WorkerPacks {
                         "#!/bin/sh\nexec /opt/node/bin/node \"/root/.local/share/letoy-workers/dsh/${pack.version}/node_modules/@deepseek-ai/dsh/lib/bin.js\" \"\$@\"\n")
                     File(binDir, "dsh").setExecutable(true)
                     copyLicenses(File(staging, "node_modules"), staging)
+                } else if (pack.id == "codex") {
+                    // Codex CLI 不是单个二进制：bin/codex 及其同目录的 codex-code-mode-host、
+                    // codex-package.json、codex-path/rg、codex-resources/bwrap 都是命令/工具模式
+                    // 启动依赖。保留官方包里的相对布局，只跳过体积大且用不到的 voice 资源。
+                    val root = codexPackageRoot!!
+                    copyTree(File(root, "bin"), File(staging, "bin"), move = true)
+                    File(staging, "bin/codex").takeIf { it.isFile }?.setExecutable(true)
+                    File(staging, "bin/codex-code-mode-host").takeIf { it.isFile }?.setExecutable(true)
+                    File(root, "codex-package.json").takeIf { it.isFile }?.let {
+                        copyTree(it, File(staging, "codex-package.json"), move = true)
+                    }
+                    copyTree(File(root, "codex-resources"), File(staging, "codex-resources"),
+                        skipDirs = setOf("voice"), move = true)
+                    copyTree(File(root, "codex-path"), File(staging, "codex-path"), move = true)
+                    copyLicenses(nm, staging)
                 } else {
                     val binDir = File(staging, "bin").apply { mkdirs() }
                     val target = File(binDir, pack.bin)
@@ -636,6 +665,10 @@ object WorkerPacks {
                     staging.copyRecursively(dest, overwrite = true)
                     File(dest, "bin/${pack.bin}").takeIf { it.isFile }?.setExecutable(true)
                 }
+                if (pack.id == "codex") {
+                    listOf("bin/codex", "bin/codex-code-mode-host", "codex-resources/bwrap", "codex-path/rg")
+                        .forEach { File(dest, it).takeIf { f -> f.isFile }?.setExecutable(true) }
+                }
             } finally {
                 staging.deleteRecursively()
             }
@@ -649,8 +682,9 @@ object WorkerPacks {
             msg
         } finally {
             monitor?.interrupt()
-            // npm 已完成并写入 .npm-done 但在收尾失败/取消时保留 tmp，让下次重试可走 resumeNpm 断点收尾
-            if (!doneMarker.isFile || File(dest, "bin/${pack.bin}").isFile) tmp.deleteRecursively()
+            // npm 已完成并写入 .npm-done 且尚未开始破坏性移走文件时保留 tmp，让下次重试可走 resumeNpm 断点收尾；
+            // 一旦已破坏性移走文件或目标目录已完整，立即清理 tmp 避免残留半成品。
+            if (tmpMutated || !doneMarker.isFile || isValidWorkerVersionDir(dest, pack.id)) tmp.deleteRecursively()
         }
     }
 
@@ -662,6 +696,25 @@ object WorkerPacks {
         n >= 1_000_000 -> "%.0f MB".format(java.util.Locale.US, n / 1_000_000.0)
         n >= 1_000 -> "%.0f KB".format(java.util.Locale.US, n / 1_000.0)
         else -> "$n B"
+    }
+
+    /** 递归复制/移动目录（保留可执行位）；skipDirs 只在目录层按名字跳过（如 Codex 的 voice）。 */
+    private fun copyTree(src: File, dest: File, skipDirs: Set<String> = emptySet(), move: Boolean = false) {
+        if (!src.exists()) return
+        if (src.isDirectory) {
+            dest.mkdirs()
+            src.listFiles()?.forEach { child ->
+                if (child.isDirectory && child.name in skipDirs) return@forEach
+                copyTree(child, File(dest, child.name), skipDirs, move)
+            }
+            return
+        }
+        if (!src.isFile) return
+        val executable = src.canExecute()
+        dest.parentFile?.mkdirs()
+        dest.delete()
+        if (!(move && src.renameTo(dest))) src.copyTo(dest, overwrite = true)
+        if (executable) dest.setExecutable(true)
     }
 
     /** 把官方包里自带的 LICENSE/NOTICE 留在安装目录，用户后续能查 */
@@ -679,10 +732,10 @@ object WorkerPacks {
         }
     }
 
-    /** 在 rootfs 的 /opt/node/bin 里建软链（指向容器内路径） */
-    private fun link(ctx: Context, pack: Pack) {
+    /** 在 rootfs 的 /opt/node/bin 里建单个二进制软链（指向容器内路径） */
+    private fun linkBin(ctx: Context, id: String, version: String, binName: String) {
         val binDir = File(ProotRuntime.rootfsDir(ctx), "opt/node/bin").apply { mkdirs() }
-        val linkFile = File(binDir, pack.bin)
+        val linkFile = File(binDir, binName)
         if (linkFile.exists() && !Files.isSymbolicLink(Paths.get(linkFile.absolutePath))) {
             // 内置文件：不覆盖（老 runtime 的 builtin 优先）
             return
@@ -691,12 +744,24 @@ object WorkerPacks {
         runCatching {
             Files.createSymbolicLink(
                 Paths.get(linkFile.absolutePath),
-                Paths.get("/root/.local/share/letoy-workers/${pack.id}/${pack.version}/bin/${pack.bin}"),
+                Paths.get("/root/.local/share/letoy-workers/$id/$version/bin/$binName"),
             )
             linkFile.setExecutable(true)
         }
+    }
+
+    /** 将版本目录 bin/ 下所有可执行文件软链到 /opt/node/bin（install 与 relink 共用同一口径） */
+    private fun linkVersionDir(ctx: Context, id: String, version: String, verDir: File, fallbackBin: String? = null) {
+        val bins = File(verDir, "bin").listFiles()?.filter { it.isFile }?.map { it.name }.orEmpty()
+        val names = if (bins.isNotEmpty()) bins else listOfNotNull(fallbackBin)
+        names.forEach { binName -> runCatching { linkBin(ctx, id, version, binName) } }
         // dsh 的 adapter 认老路径 ~/.local/share/letoy-dsh/bin/dsh：用软链把它指到 pack
-        if (pack.id == "dsh") linkDshLegacy(ctx, pack.version)
+        if (id == "dsh") linkDshLegacy(ctx, version)
+    }
+
+    /** 在 rootfs 的 /opt/node/bin 里建软链（指向容器内路径） */
+    private fun link(ctx: Context, pack: Pack) {
+        linkVersionDir(ctx, pack.id, pack.version, File(root(ctx), "${pack.id}/${pack.version}"), fallbackBin = pack.bin)
     }
 
     /** dsh 老路径兼容：~/.local/share/letoy-dsh → letoy-workers/dsh/<ver>（已有真目录就不动） */
@@ -713,19 +778,31 @@ object WorkerPacks {
         }
     }
 
+    /** 清掉指向某 Worker 旧安装目录的软链（目录失效/被判定为不完整时） */
+    private fun removePackLinks(ctx: Context, id: String) {
+        val binDir = File(ProotRuntime.rootfsDir(ctx), "opt/node/bin")
+        binDir.listFiles()?.forEach { f ->
+            val target = runCatching { Files.readSymbolicLink(Paths.get(f.absolutePath)).toString() }
+                .getOrNull() ?: return@forEach
+            if (target.contains("/letoy-workers/$id/")) f.delete()
+        }
+    }
+
     /** runtime OTA 换 rootfs 后幂等重建所有软链 */
     fun relink(ctx: Context) {
         val prune = !prunedThisProcess
         prunedThisProcess = true
         val rootDir = root(ctx)
         rootDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.forEach { d ->
-            val ver = newestValidVersionDir(d.listFiles()) ?: return@forEach
-            if (prune) pruneOldVersions(d, ver)
-            val binDir = File(ver, "bin")
-            binDir.listFiles()?.forEach { f ->
-                val pack = Pack(d.name, d.name, ver.name, "", "", 0, f.name)
-                runCatching { link(ctx, pack) }
+            val ver = newestValidWorkerVersionDir(d.listFiles(), d.name)
+            if (ver == null) {
+                // 旧安装缺伴生文件（如 Codex 缺 codex-code-mode-host）：别再挂旧软链，
+                // 让 Worker 回到未安装态，用户/安装向导可重新装完整包。
+                removePackLinks(ctx, d.name)
+                return@forEach
             }
+            if (prune) pruneOldVersions(d, ver)
+            linkVersionDir(ctx, d.name, ver.name, ver)
         }
     }
 
@@ -736,12 +813,7 @@ object WorkerPacks {
             val t = runCatching { Files.readSymbolicLink(Paths.get(legacy.absolutePath)).toString() }.getOrNull()
             if (t?.contains("/letoy-workers/$id/") == true) runCatching { Files.delete(Paths.get(legacy.absolutePath)) }
         }
-        val binDir = File(ProotRuntime.rootfsDir(ctx), "opt/node/bin")
-        binDir.listFiles()?.forEach { f ->
-            val target = runCatching { Files.readSymbolicLink(Paths.get(f.absolutePath)).toString() }
-                .getOrNull() ?: return@forEach
-            if (target.contains("/letoy-workers/$id/")) f.delete()
-        }
+        removePackLinks(ctx, id)
         // 等磁盘删除与清软链全部完成后再切主线程通知 Compose 刷新，避免抽屉/聊天页读到未删完的旧文件
         android.os.Handler(android.os.Looper.getMainLooper()).post { revision += 1 }
     }
@@ -758,14 +830,23 @@ internal fun compareWorkerVersion(a: String, b: String): Int {
     return a.compareTo(b)
 }
 
-/** 只认包含非空 bin/<exec> 的完整版本目录，过滤 '.' 隐藏目录及中断留下的空/半成品目录。 */
-internal fun isValidWorkerVersionDir(dir: File): Boolean {
+/** 版本目录完整性：一般 Worker 要求 bin/ 下有非空可执行文件；
+ *  Codex 还必须有同目录的 codex-code-mode-host（命令/工具模式依赖，缺了工具执行全报错）。
+ *  workerId 缺省从父目录名推断。 */
+internal fun isValidWorkerVersionDir(dir: File, workerId: String = dir.parentFile?.name.orEmpty()): Boolean {
     if (!dir.isDirectory || dir.name.startsWith(".")) return false
     val binDir = File(dir, "bin")
     if (!binDir.isDirectory) return false
+    if (workerId == "codex") {
+        return listOf("codex", "codex-code-mode-host").all { name ->
+            val f = File(binDir, name)
+            f.isFile && f.length() > 0L
+        }
+    }
     return binDir.listFiles()?.any { it.isFile && it.length() > 0L } == true
 }
 
-internal fun newestValidWorkerVersionDir(dirs: Array<File>?): File? =
-    dirs?.filter { isValidWorkerVersionDir(it) }
+internal fun newestValidWorkerVersionDir(dirs: Array<File>?,
+    workerId: String = dirs?.firstOrNull()?.parentFile?.name.orEmpty()): File? =
+    dirs?.filter { isValidWorkerVersionDir(it, workerId) }
         ?.maxWithOrNull(Comparator { a, b -> compareWorkerVersion(a.name, b.name) })

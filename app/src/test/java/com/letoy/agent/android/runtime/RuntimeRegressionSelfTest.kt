@@ -111,6 +111,17 @@ object RuntimeRegressionSelfTest {
 
             val picked = newestValidWorkerVersionDir(tmp.listFiles())
             eq("wp-pick-valid", "1.9.0", picked?.name)
+
+            // Codex 只有主二进制、缺 codex-code-mode-host：判为不完整安装（会触发重新安装）
+            val codexVer = File(tmp, "codex/0.177.4").apply { mkdirs() }
+            File(codexVer, "bin").apply { mkdirs() }
+            File(codexVer, "bin/codex").writeText("ELF")
+            eq("wp-codex-missing-host", false, isValidWorkerVersionDir(codexVer))
+            eq("wp-codex-missing-host-explicit", false, isValidWorkerVersionDir(codexVer, "codex"))
+            File(codexVer, "bin/codex-code-mode-host").writeText("ELF")
+            eq("wp-codex-complete", true, isValidWorkerVersionDir(codexVer))
+            eq("wp-codex-complete-explicit", true, isValidWorkerVersionDir(codexVer, "codex"))
+            eq("wp-codex-pick", "0.177.4", newestValidWorkerVersionDir(File(tmp, "codex").listFiles(), "codex")?.name)
         } finally {
             tmp.deleteRecursively()
         }

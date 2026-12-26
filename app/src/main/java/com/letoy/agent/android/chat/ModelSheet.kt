@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.letoy.agent.android.R
+import com.letoy.agent.android.worker.RuntimeMeta
 import com.letoy.agent.android.worker.SelectionLogin
 import com.letoy.agent.android.worker.effortOptionsFor
 import com.letoy.agent.android.worker.selectionBody
@@ -64,6 +65,7 @@ import com.letoy.agent.android.ui.LetoyIcons
 import com.letoy.agent.android.ui.LetoyPrimaryButton
 import com.letoy.agent.android.ui.NoteText
 import com.letoy.agent.android.ui.effortLabel
+import com.letoy.agent.android.ui.modelEffortSummary
 
 /**
  * 选择浮层（横滑分页结构）：输入栏胶囊只管当前
@@ -110,6 +112,16 @@ internal fun ModelSheet(state: ChatState, onDismiss: () -> Unit) {
     // 不在目录里的当前值（自定义过或目录改了）算自定义档，进自定义页带出来预填
     val customModel = model.takeIf { m -> m.isNotEmpty() && catalog.none { it.id == m } }
     val loginLabel = stringResource(R.string.auth_login)
+    val loginAccount = info.auth?.let { a ->
+        listOfNotNull(a.email ?: a.loginEmail, a.plan ?: a.loginPlan).joinToString(" · ").ifBlank { null }
+    }
+    val loginMeta = info.loginProvider?.let {
+        RuntimeMeta(info.id, "login", "", it.model.ifBlank { it.observedModel }, it.effort)
+    } ?: info.effective.takeIf { it.viaLogin }
+    val loginSubtitle = listOfNotNull(loginAccount, loginMeta?.let(::modelEffortSummary))
+        .joinToString(" · ").ifBlank {
+            stringResource(R.string.provider_login_option_sub, info.loginCmd.ifBlank { info.id })
+        }
 
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, dragHandle = null,
@@ -130,36 +142,40 @@ internal fun ModelSheet(state: ChatState, onDismiss: () -> Unit) {
                         SheetHeader(stringResource(R.string.model_sheet_provider), back = true) { page = "models" }
                         SheetGroup {
                             SheetOption(stringResource(R.string.provider_login_option),
-                                stringResource(R.string.provider_login_option_sub, info.loginCmd.ifBlank { info.id }),
+                                loginSubtitle,
                                 providerId == null) {
+                                // 每家记得自己的模型/强度：切回内置 CLI 登录时同样还原它保存的选择
                                 if (providerId != null) {
-                                    model = ""; effort = ""
+                                    model = info.loginProvider?.model.orEmpty()
+                                    effort = info.loginProvider?.effort.orEmpty()
                                     modelDirty = false; effortDirty = false
                                 }
                                 providerId = null; providerDirty = true; page = "models"
                             }
-                            providers.forEach { p ->
-                                SheetRowDivider()
-                                val subtitle = listOf(hostOf(p.baseUrl), p.model).filter { it.isNotBlank() }
-                                    .joinToString(" · ").ifBlank { null }
-                                SheetOption(p.name, subtitle, p.id == providerId) {
-                                    // 每家记得自己的模型/强度（协议 11）：浮层暂存跟随目标家，
-                                    // 提交只带 providerId（dirty 标记不动——服务端换家即用那家的选择）
-                                    if (p.id != providerId) {
-                                        model = p.model
-                                        effort = p.effort
-                                        modelDirty = false
-                                        effortDirty = false
+                            if (info.supportsProvider) {
+                                providers.forEach { p ->
+                                    SheetRowDivider()
+                                    val subtitle = listOf(hostOf(p.baseUrl), p.model).filter { it.isNotBlank() }
+                                        .joinToString(" · ").ifBlank { null }
+                                    SheetOption(p.name, subtitle, p.id == providerId) {
+                                        // 每家记得自己的模型/强度（协议 11）：浮层暂存跟随目标家，
+                                        // 提交只带 providerId（dirty 标记不动——服务端换家即用那家的选择）
+                                        if (p.id != providerId) {
+                                            model = p.model
+                                            effort = p.effort
+                                            modelDirty = false
+                                            effortDirty = false
+                                        }
+                                        providerId = p.id; providerDirty = true; page = "models"
                                     }
-                                    providerId = p.id; providerDirty = true; page = "models"
                                 }
-                            }
-                            // 「＋ 添加 Provider」永远最后一行，替代原空态文案——
-                            // 配置不再要绕设置页
-                            SheetRowDivider()
-                            SheetOption(stringResource(R.string.model_sheet_add_provider),
-                                stringResource(R.string.model_sheet_add_provider_sub), false) {
-                                adding = true
+                                // 「＋ 添加 Provider」永远最后一行，替代原空态文案——
+                                // 配置不再要绕设置页
+                                SheetRowDivider()
+                                SheetOption(stringResource(R.string.model_sheet_add_provider),
+                                    stringResource(R.string.model_sheet_add_provider_sub), false) {
+                                    adding = true
+                                }
                             }
                         }
                     }
@@ -203,16 +219,18 @@ internal fun ModelSheet(state: ChatState, onDismiss: () -> Unit) {
                     }
                     else -> {
                         SheetHeader(stringResource(R.string.model_override_title), back = false, onIcon = onDismiss)
-                        if (info.supportsProvider) SheetGroup {
-                            // Worker 不在这层（归抽屉胶囊切）：这里只挑当前 Worker 的接入家
+                        SheetGroup {
+                            // Worker 不在这层（归抽屉胶囊切）：这里只挑当前 Worker 的接入家；
+                            // CLI 自身登录也是内置 Provider（agy 仅这一项）
                             SheetNextRow(stringResource(R.string.model_sheet_provider),
                                 provider?.name ?: loginLabel) { page = "providers" }
                         }
                         SheetGroup {
                             // 默认档副标题：走 Provider = 端点自己决定；CLI 登录显示 CLI 自报的实际模型
                             val defaultSub = if (provider != null) stringResource(R.string.model_default_endpoint)
-                                else info.effective.takeIf { it.viaLogin && info.model.isEmpty() }
-                                    ?.model?.ifBlank { null }
+                                else info.loginProvider?.observedModel?.ifBlank { null }
+                                    ?: info.effective.takeIf { it.viaLogin && info.model.isEmpty() }
+                                        ?.model?.ifBlank { null }
                                 ?: stringResource(R.string.model_default_cli)
                             SheetOption(stringResource(R.string.model_sheet_default), defaultSub, model.isEmpty()) {
                                 model = ""; modelDirty = true

@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { WORKERS, getWorker, publicWorker } = require('./workers.cjs');
+const { WORKERS, getWorker, publicWorker, loginModelsInfo, loginFetchable, refreshLoginModels } = require('./workers.cjs');
 const { resolveRuntime, identityNote, metaOf, effortOptions } = require('./identity.cjs');
 const { createAuth } = require('./auth.cjs');
 const { createLogin } = require('./login.cjs');
@@ -279,6 +279,11 @@ function createApiServer(state) {
       if (req.method === 'POST') return updateSelection(req, res, wsel[1], state.store, send, broadcast, observed);
       return send(405, { error: 'method_not_allowed' });
     }
+    const wfetch = url.pathname.match(/^\/workers\/([a-z0-9-]{1,32})\/fetch-models$/);
+    if (wfetch) {
+      if (req.method !== 'POST') return send(405, { error: 'method_not_allowed' });
+      return fetchLoginModels(wfetch[1], state.store, send, broadcast, observed);
+    }
     if (url.pathname === '/providers') {
       if (req.method === 'GET') return listProviders(state.store, send);
       if (req.method === 'POST') return createProvider(req, res, state.store, send, broadcast, observed);
@@ -318,7 +323,7 @@ function workerOf(v) {
 
 const observedKey = (worker, providerId) => `${worker}|${providerId || ''}`;
 
-/** 一个 Worker 的四层视图：Worker 描述 + 当前 Provider（null=CLI 登录）+ 持久的
+/** 一个 Worker 的四层视图：Worker 描述 + 当前 Provider（未配第三方时为内置 loginProvider）+ 持久的
  *  模型/强度选择（协议 11 起读激活 Provider 自己的）+ 解析后的「下一轮实际会用」
  *  （App 胶囊/TUI 状态栏直接显示它）。 */
 function workerView(w, store, observed) {
@@ -331,13 +336,31 @@ function workerView(w, store, observed) {
   }
   const rt = resolveRuntime(w, provider, sel, {}, observed.get(observedKey(w.id, provider && provider.id)));
   const pub = provider ? store.listProviders().find((p) => p.id === provider.id) : null;
+  // CLI 自身登录本身也是一种 Provider：始终给出内置登录 Provider 自己的模型/强度选择
+  // （存在 worker_prefs，与各 API Provider 各记各的），但当前激活的是 API Provider 时
+  // provider 仍指向它；没有激活的 API Provider 时 provider 就是内置登录 Provider。
+  const loginSel = store.loginSelection(w.id);
+  const loginRt = resolveRuntime(w, null, loginSel, {}, observed.get(observedKey(w.id, null)));
+  const loginCatalog = loginModelsInfo(w);
+  const loginProvider = {
+    id: null,
+    kind: 'login',
+    name: 'CLI 登录',
+    model: loginSel.model,
+    observedModel: loginRt.observedModel || '',
+    effort: loginRt.effort || '',
+    models: loginCatalog.models,
+    modelsFetchedAt: loginCatalog.fetchedAt,
+    fetchable: loginFetchable(w),
+  };
   return {
     ...publicWorker(w),
     selection: { providerId: provider ? provider.id : null, model: sel.model, effort: sel.effort, permissionMode: store.permissionMode(w.id) },
     provider: pub
       ? { id: pub.id, name: pub.name, model: pub.model, effort: pub.effort,
           models: pub.models, modelsFetchedAt: pub.modelsFetchedAt }
-      : null,
+      : loginProvider,
+    loginProvider,
     effective: metaOf(rt),
   };
 }
@@ -379,11 +402,13 @@ function updateSelection(req, res, id, store, send, notify, observed, selectionB
     }
     const nextModel = has('model') ? String(body.model || '').trim().slice(0, 100) : undefined;
     if (has('model') && body.model != null && typeof body.model !== 'string') return send(400, { error: 'bad_model' });
-    const afterModel = nextModel !== undefined ? nextModel : store.selection(w.id).model;
     const afterProvider = has('providerId')
       ? (body.providerId == null || body.providerId === ''
         ? null : store.listProviders().find((x) => x.id === body.providerId) || null)
       : store.listProviders().find((x) => x.worker === w.id && x.active) || null;
+    const afterModel = nextModel !== undefined
+      ? nextModel
+      : (afterProvider ? (afterProvider.model || '') : store.loginSelection(w.id).model);
     if (has('effort') && body.effort
       && !effortOptions(w, afterProvider, afterModel).includes(body.effort)) {
       return send(400, { error: 'bad_effort' });
@@ -733,6 +758,24 @@ function fetchProviderModels(store, id, send, notify) {
       return send(200, { provider: providerById(store, id) });
     })
     .catch((e) => send(502, { error: 'fetch_failed', ...errorInfo(e.code || 'network', e.params || { reason: String(e.message || e).slice(0, 200) }), status: e.status }));
+}
+
+/** POST /workers/<id>/fetch-models：内置 CLI 登录 Provider 主动拉取模型目录。
+ *  与 API Provider 的 /providers/<id>/fetch-models 对称；目前 Codex 通过
+ *  `codex debug models` 刷新本机 models_cache.json，其他登录方式无清单可拉（400）。 */
+function fetchLoginModels(id, store, send, notify, observed) {
+  const w = getWorker(id);
+  if (!w) return send(400, { error: 'bad_worker' });
+  if (!loginFetchable(w)) return send(400, { error: 'login_models_unsupported' });
+  return refreshLoginModels(w)
+    .then((info) => {
+      notify({ type: 'providers.changed' });
+      const view = workerView(w, store, observed);
+      notify({ type: 'selection.changed', worker: w.id, selection: view.selection, effective: view.effective });
+      return send(200, { worker: view, models: info.models });
+    })
+    .catch((e) => send(502, { error: 'fetch_failed',
+      ...errorInfo(e.code || 'network', e.params || { reason: String(e.message || e).slice(0, 200) }), status: e.status }));
 }
 
 /** 读 JSON body；失败时已应答并返回 null（调用方直接 return） */

@@ -10,7 +10,7 @@ const { createApiServer } = require('./lib/api.cjs');
 const { openStore } = require('./lib/store.cjs');
 const { createPtyServer } = require('./lib/pty.cjs');
 
-const VERSION = '0.41.19-oss';
+const VERSION = '0.41.20-oss';
 const SOCK = process.env.LETOY_SOCK ||
   path.join(process.env.LETOY_HOME || path.join(process.env.HOME, '.local', 'state', 'letoy'), 'workerd.sock');
 const STATE_DIR = process.env.LETOY_STATE_DIR ||

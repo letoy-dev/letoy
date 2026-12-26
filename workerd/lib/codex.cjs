@@ -6,7 +6,7 @@
 // 测试注假 CLI：LETOY_CODEX_BIN（与 claude adapter 同套路）。
 
 const { appError, MESSAGES } = require('./errors.cjs');
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
 const { toolchainEnv } = require('./selfhost.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -14,6 +14,7 @@ const path = require('node:path');
 const tls = require('node:tls');
 const { tomlStr } = require('./provider.cjs');
 const { codexMcpArgs } = require('./mcp.cjs');
+const { fetchedModel } = require('./models.cjs');
 
 const DEFAULT_BIN = '/opt/node/bin/codex';
 const IDLE_TIMEOUT_MS = { low: 120000, medium: 240000, high: 480000, xhigh: 600000 };
@@ -52,6 +53,102 @@ function ensureCaBundle() {
     }
     throw e;
   }
+}
+
+/** Codex CLI 登录模式的内置模型目录（Worker 的 CLI 登录本身就是一种 Provider）。
+ *  Codex CLI 会把官方可见模型与各模型支持的推理强度写到 ~/.codex/models_cache.json，
+ *  读它比在 letoy 里硬编码一份模型表更准；文件缺失/损坏时回退为空目录（默认档 + 自定义）。
+ *  LETOY_CODEX_MODELS_CACHE 可换路径（测试用）。 */
+let loginModelsCache = { file: '', mtimeMs: 0, size: -1, models: [], fetchedAt: 0 };
+
+function codexModelsFile() {
+  return process.env.LETOY_CODEX_MODELS_CACHE
+    || path.join(process.env.CODEX_HOME || path.join(process.env.HOME || '/root', '.codex'), 'models_cache.json');
+}
+
+function parseCodexCatalog(data, fallbackFetchedAt = 0) {
+  const raw = Array.isArray(data && data.models) ? data.models : [];
+  const seen = new Set();
+  const out = [];
+  for (const m of raw) {
+    if (!m || typeof m.slug !== 'string' || !m.slug || m.visibility === 'hide' || seen.has(m.slug)) continue;
+    seen.add(m.slug);
+    out.push(fetchedModel({ ...m, id: m.slug }));
+    if (out.length >= 200) break;
+  }
+  const parsed = Date.parse(data && data.fetched_at);
+  return { models: out, fetchedAt: Number.isFinite(parsed) ? parsed : fallbackFetchedAt };
+}
+
+function codexLoginModelsInfo() {
+  try {
+    const file = codexModelsFile();
+    const st = fs.statSync(file);
+    if (loginModelsCache.file === file && loginModelsCache.mtimeMs === st.mtimeMs
+      && loginModelsCache.size === st.size) {
+      return { models: loginModelsCache.models, fetchedAt: loginModelsCache.fetchedAt };
+    }
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const info = parseCodexCatalog(data, st.mtimeMs || 0);
+    loginModelsCache = { file, mtimeMs: st.mtimeMs, size: st.size, ...info };
+    return info;
+  } catch { return { models: [], fetchedAt: 0 }; }
+}
+
+function codexLoginModels() {
+  return codexLoginModelsInfo().models;
+}
+
+/** 主动刷新 Codex CLI 登录模型目录：跑 `codex debug models` 让 CLI 向官方重新拉清单
+ *  并写回 models_cache.json，随后从输出/缓存取清洗后的目录。失败带原因 reject。 */
+function refreshCodexLoginModels() {
+  return new Promise((resolve, reject) => {
+    const exe = process.env.LETOY_CODEX_BIN || DEFAULT_BIN;
+    const env = {
+      ...process.env,
+      HOME: process.env.HOME || '/root',
+      NO_COLOR: '1',
+      SSL_CERT_FILE: ensureCaBundle(),
+    };
+    execFile(exe, ['debug', 'models'], {
+      env,
+      encoding: 'utf8',
+      timeout: 60000,
+      killSignal: 'SIGKILL',
+      maxBuffer: 32 * 1024 * 1024,
+    }, (err, stdout, stderr) => {
+      if (err) {
+        if (err.killed || err.code === 'ETIMEDOUT') return reject(appError('models_timeout'));
+        if (err.code === 'ENOENT') return reject(appError('worker_missing'));
+        const reason = String(stderr || err.message || '').trim()
+          .split('\n').slice(-3).join(' ').slice(0, 200);
+        return reject(appError('fetch_failed', { reason: reason || err.code || 'codex_failed' }));
+      }
+      // 命令行输出了完整目录：直接采用（真实 CLI 同时已写回 models_cache.json）；
+      // 输出异常时再回退读缓存文件。
+      let info = null;
+      if (stdout) {
+        try {
+          const parsed = parseCodexCatalog(JSON.parse(stdout), Date.now());
+          if (parsed.models.length) info = parsed;
+        } catch {}
+      }
+      if (!info) {
+        loginModelsCache = { file: '', mtimeMs: 0, size: -1, models: [], fetchedAt: 0 };
+        info = codexLoginModelsInfo();
+      } else {
+        // 用当前缓存文件的 stat 标成已读：同一文件再来 GET /workers 时直接复用本次结果，
+        // 文件真正变化（下次 CLI 写入）时 stat 不同会重新解析。
+        try {
+          const file = codexModelsFile();
+          const st = fs.statSync(file);
+          loginModelsCache = { file, mtimeMs: st.mtimeMs, size: st.size, ...info };
+        } catch {}
+      }
+      if (!info.models.length) return reject(appError('bad_response', { reason: 'Codex 未返回可用模型清单' }));
+      return resolve(info);
+    });
+  });
 }
 
 /**
@@ -237,4 +334,4 @@ function runCodex({ prompt: promptIn, msg: msgIn, session, bin, env, args: argsI
   });
 }
 
-module.exports = { runCodex, DEFAULT_BIN, ensureCaBundle };
+module.exports = { runCodex, DEFAULT_BIN, ensureCaBundle, codexLoginModels, codexLoginModelsInfo, refreshCodexLoginModels };

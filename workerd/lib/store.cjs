@@ -570,6 +570,11 @@ function openStore(dir) {
       const r = qPrefs.get(worker);
       return { model: (r && r.model) || '', effort: (r && r.effort) || '' };
     },
+    /** CLI 自身登录（内置 Provider）自己的模型/强度：存在 worker_prefs，和激活的 API Provider 各记各的。 */
+    loginSelection(worker) {
+      const r = qPrefs.get(worker);
+      return { model: (r && r.model) || '', effort: (r && r.effort) || '' };
+    },
     /** 改模型/强度：undefined = 不动该项，'' / null = 回默认档。落点同 selection()。 */
     setSelection(worker, { model, effort } = {}) {
       const cur = this.selection(worker);

@@ -1245,7 +1245,7 @@ class ChatView {
     const cur = (this.worker.selection && this.worker.selection.model) || '';
     const items = [{
       label: '默认', value: '',
-      hint: p ? `用 Provider「${p.name}」默认档（端点决定模型）` : 'CLI 自带的默认模型',
+      hint: p && p.kind !== 'login' ? `用 Provider「${p.name}」默认档（端点决定模型）` : 'CLI 自带的默认模型',
     }];
     const seen = new Set(['']);
     // 目录（协议 11 结构化）：每项自带 efforts/defaultEffort；选中即落该 Provider 的选择

@@ -43,11 +43,13 @@ class WorkerDetailActivity : LetoyActivity() {
         if (!RuntimeService.isRunning()) Toast.makeText(this, getString(R.string.providers_need_runtime), Toast.LENGTH_SHORT).show()
     }
 
-    /** 拉模型清单（手动点行 / 保存 Provider 后自动）：转圈期间行禁点 */
-    private fun fetchModels(providerId: String) {
+    /** 拉模型清单（手动点行 / 保存 Provider 后自动）：转圈期间行禁点。
+     *  providerId == null 表示当前激活的是内置 CLI 登录 Provider。 */
+    private fun fetchModels(providerId: String?) {
         if (fetching) return
         fetching = true
-        repo.fetchModels(providerId) { fetching = false }
+        if (providerId == null) repo.fetchLoginModels(worker) { fetching = false }
+        else repo.fetchModels(providerId) { fetching = false }
     }
 
     override fun onResume() {
